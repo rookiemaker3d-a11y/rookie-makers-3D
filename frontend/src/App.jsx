@@ -26,6 +26,8 @@ import EditorGaleriaWeb from './pages/EditorGaleriaWeb'
 import Ventas from './pages/Ventas'
 import CotizacionesServicio from './pages/CotizacionesServicio'
 import Contabilidad from './pages/Contabilidad'
+import AlarmasProceso from './pages/AlarmasProceso'
+import MovilAlarmas from './pages/MovilAlarmas'
 import CatalogoLanding from './pages/CatalogoLanding'
 import Chatbot from './components/Chatbot'
 import './index.css'
@@ -37,6 +39,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+      <Route path="/movil" element={<MovilAlarmas />} />
       <Route path="/cotizador" element={<Cotizador />} />
       <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route index element={<Dashboard />} />
@@ -44,6 +47,7 @@ function AppRoutes() {
         <Route path="calculadora" element={<Calculadora />} />
         <Route path="productos" element={<Productos />} />
         <Route path="cotizaciones-espera" element={<CotizacionesEspera />} />
+        <Route path="alarmas-proceso" element={<AlarmasProceso />} />
         <Route path="clientes" element={<Clientes />} />
         <Route path="vendedores" element={<AdminOnlyRoute><Vendedores /></AdminOnlyRoute>} />
         <Route path="videos-promocionales" element={<VideosPromocionales />} />

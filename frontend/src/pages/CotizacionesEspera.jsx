@@ -237,6 +237,22 @@ export default function CotizacionesEspera() {
     }
   }
 
+  const marcarClienteRespuesta = async (c, necesita) => {
+    setUpdating(c.id)
+    try {
+      await api(`/alarmas-proceso/ordenes/${c.id}/cliente-respuesta`, {
+        method: 'POST',
+        body: JSON.stringify({ necesita }),
+      })
+      load()
+      setOrdenAbiertaData((prev) => prev && prev.id === c.id
+        ? { ...prev, detalles: { ...(prev.detalles || {}), cliente_necesita_respuesta: necesita } }
+        : prev)
+    } finally {
+      setUpdating(null)
+    }
+  }
+
   const setEstado = async (id, estado) => {
     setUpdating(id)
     try {
@@ -352,6 +368,12 @@ export default function CotizacionesEspera() {
                     <button type="button" onClick={() => setOrdenAbierta(c.id)} className="w-full text-left space-y-0.5">
                       <p className="theme-text font-medium text-sm truncate" title={c.descripcion}>{c.descripcion}</p>
                       <p className="theme-text-dim text-xs">{formatDate(c.created_at)}</p>
+                      {c.detalles?.etapa_cambiada_at && (
+                        <p className="theme-text-dim text-xs">En este paso desde {formatDate(c.detalles.etapa_cambiada_at)}</p>
+                      )}
+                      {c.detalles?.cliente_necesita_respuesta && (
+                        <p className="text-xs font-semibold text-amber-700">Cliente necesita respuesta</p>
+                      )}
                       <p className="theme-text-muted text-xs truncate">{c.vendedor || '—'}</p>
                       <p className="text-xs theme-text">Costo ${costo.toFixed(2)}</p>
                       <p className={`text-xs font-semibold ${ganancia >= 0 ? 'text-money-ok' : 'text-money-bad'}`}>Ganancia ${ganancia.toFixed(2)}</p>
@@ -362,6 +384,14 @@ export default function CotizacionesEspera() {
                     <div className="flex flex-wrap gap-1 pt-2">
                       <button type="button" disabled={updating === c.id} onClick={() => marcarPago(c, 'pagado')} className={`btn-pago ${c.detalles?.pago === 'pagado' ? 'btn-pago-on' : ''}`}>Pagado</button>
                       <button type="button" disabled={updating === c.id} onClick={() => marcarPago(c, 'adeudado')} className={`btn-pago ${c.detalles?.pago === 'adeudado' ? 'btn-deuda-on' : ''}`}>Adeudado</button>
+                      <button
+                        type="button"
+                        disabled={updating === c.id}
+                        onClick={() => marcarClienteRespuesta(c, !c.detalles?.cliente_necesita_respuesta)}
+                        className="btn-paso"
+                      >
+                        {c.detalles?.cliente_necesita_respuesta ? 'Cliente ya respondió' : 'Cliente necesita respuesta'}
+                      </button>
                       {ESTADOS.findIndex((e) => e.id === getEstado(c)) < ESTADOS.length - 1 && (
                         <button
                           type="button"
@@ -458,6 +488,13 @@ export default function CotizacionesEspera() {
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={() => marcarPago(ordenAbiertaData, 'pagado')} className={`btn-pago ${ordenAbiertaData.detalles?.pago === 'pagado' ? 'btn-pago-on' : ''}`}>Pagado</button>
                     <button type="button" onClick={() => marcarPago(ordenAbiertaData, 'adeudado')} className={`btn-pago ${ordenAbiertaData.detalles?.pago === 'adeudado' ? 'btn-deuda-on' : ''}`}>Adeudado</button>
+                    <button
+                      type="button"
+                      onClick={() => marcarClienteRespuesta(ordenAbiertaData, !ordenAbiertaData.detalles?.cliente_necesita_respuesta)}
+                      className="btn-paso"
+                    >
+                      {ordenAbiertaData.detalles?.cliente_necesita_respuesta ? 'Cliente ya respondió' : 'Cliente necesita respuesta'}
+                    </button>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {ESTADOS.findIndex((e) => e.id === getEstado(ordenAbiertaData)) < ESTADOS.length - 1 && (

@@ -27,6 +27,7 @@ from app.api.pagina_publica_routes import router as pagina_publica_router
 from app.api.whatsapp_routes import router as whatsapp_router
 from app.api.asistente_routes import router as asistente_router
 from app.api.alertas_routes import router as alertas_router
+from app.api.alarmas_proceso_routes import router as alarmas_proceso_router
 from app.api.suscripciones_routes import router as suscripciones_router
 from app.api.web_assets_routes import router as web_assets_router
 from app.api.web_gallery_routes import router as web_gallery_router
@@ -85,6 +86,7 @@ app.include_router(pagina_publica_router, prefix="/api")
 app.include_router(whatsapp_router, prefix="/api")
 app.include_router(asistente_router, prefix="/api")
 app.include_router(alertas_router, prefix="/api")
+app.include_router(alarmas_proceso_router, prefix="/api")
 app.include_router(suscripciones_router, prefix="/api")
 app.include_router(web_assets_router, prefix="/api")
 app.include_router(web_gallery_router, prefix="/api")

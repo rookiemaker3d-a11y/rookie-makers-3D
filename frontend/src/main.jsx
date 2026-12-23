@@ -11,6 +11,11 @@ import './index.css'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary'
 
+const manifest = document.createElement('link')
+manifest.rel = 'manifest'
+manifest.href = `${import.meta.env.BASE_URL}manifest-alarmas.webmanifest`
+document.head.appendChild(manifest)
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>

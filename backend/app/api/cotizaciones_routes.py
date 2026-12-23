@@ -10,6 +10,7 @@ from app.models import CotizacionEnEspera, Producto, Vendedor, ArchivoCotizacion
 from app.schemas import CotizacionEnEsperaCreate, CotizacionEnEsperaResponse
 from app.config import get_settings
 from app.email_service import send_cotizacion_lista_notification
+from app.services.alarmas_proceso import asegurar_etapa, marcar_cambio_etapa
 from pydantic import BaseModel
 
 
@@ -164,6 +165,7 @@ async def create_cotizacion(
         vendedor_nombre = vendedor.nombre if vendedor else None
     if not vendedor_nombre:
         vendedor_nombre = user.email or user.nombre or str(user.id)
+    detalles_alta, _ = asegurar_etapa(body.detalles, None)
     c = CotizacionEnEspera(
         vendedor=vendedor_nombre,
         descripcion=body.descripcion,
@@ -171,7 +173,7 @@ async def create_cotizacion(
         costo_base=body.costo_base,
         costo_final=body.costo_final,
         fecha=body.fecha or date.today().isoformat(),
-        detalles=body.detalles,
+        detalles=detalles_alta,
     )
     db.add(c)
     await db.flush()
@@ -476,7 +478,7 @@ async def autorizar_venta(
             nuevo["borrador"] = False
             if (nuevo.get("estado") or "espera") in ("espera", "borrador", ""):
                 nuevo["estado"] = "aprobado"
-            c.detalles = nuevo
+            c.detalles = marcar_cambio_etapa(d, nuevo)
     await db.commit()
     return {"ok": True, "count": len(ids), "warnings": all_warnings or None}
 
@@ -581,7 +583,8 @@ async def update_cotizacion(
         from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Cotización no encontrada")
     if body.detalles is not None:
-        c.detalles = {**(c.detalles or {}), **body.detalles}
+        anterior = dict(c.detalles or {})
+        c.detalles = marcar_cambio_etapa(anterior, {**anterior, **body.detalles})
         pago = (c.detalles or {}).get("pago")
         estado = (c.detalles or {}).get("estado")
         borrador = (c.detalles or {}).get("borrador")

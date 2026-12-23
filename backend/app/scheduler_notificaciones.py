@@ -212,6 +212,22 @@ async def _recordatorio_anticipo():
         await db.commit()
 
 
+async def _guardar_hora_de_paso():
+    """Si una orden no tiene la hora en que cambió de paso, la guarda. No envía correo."""
+    from app.services.alarmas_proceso import asegurar_etapa
+
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(select(CotizacionEnEspera))
+        cambio = False
+        for c in result.scalars().all():
+            detalles, stamped = asegurar_etapa(c.detalles, c.created_at)
+            if stamped:
+                c.detalles = detalles
+                cambio = True
+        if cambio:
+            await db.commit()
+
+
 def start_scheduler():
     """Arranca el scheduler que ejecuta recordatorios cada 30 min."""
     scheduler = AsyncIOScheduler()
@@ -220,6 +236,7 @@ def start_scheduler():
     scheduler.add_job(_cerrar_perfiles_expirados, "interval", minutes=SUSCRIPCIONES_INTERVAL_MINUTES, id="cerrar_perfiles_expirados")
     scheduler.add_job(_recordatorios_suscripcion_pago, "interval", hours=24, id="recordatorios_suscripcion_pago")
     scheduler.add_job(_recordatorio_anticipo, "interval", hours=1, id="recordatorio_anticipo")
+    scheduler.add_job(_guardar_hora_de_paso, "interval", minutes=15, id="hora_paso_figuras")
     scheduler.add_job(_expirar_paquetes_horas, "interval", hours=1, id="expirar_paquetes_horas")
     scheduler.start()
     return scheduler
