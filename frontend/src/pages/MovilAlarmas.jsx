@@ -195,9 +195,9 @@ export default function MovilAlarmas() {
       {error && <p style={styles.error}>{error}</p>}
       {aviso && <p style={styles.ok}>{aviso}</p>}
       <nav style={styles.tabs}>
-        {['alarmas', 'ordenes', 'ajustes'].map((id) => (
+        {['alarmas', 'ordenes', 'rookbooks', 'ajustes'].map((id) => (
           <button key={id} type="button" style={tab === id ? styles.tabOn : styles.tab} onClick={() => setTab(id)}>
-            {id === 'alarmas' ? `Alarmas (${alarmas.length})` : id === 'ordenes' ? 'Pedidos' : 'Ajustes'}
+            {id === 'alarmas' ? `Alarmas (${alarmas.length})` : id === 'ordenes' ? 'Pedidos' : id === 'rookbooks' ? 'RookBooks' : 'Ajustes'}
           </button>
         ))}
       </nav>
@@ -236,6 +236,13 @@ export default function MovilAlarmas() {
             </article>
           ))}
         </section>
+      )}
+      {tab === 'rookbooks' && (
+        <iframe
+          title="RookBooks"
+          src={`${import.meta.env.BASE_URL}rookbooks/index.html`}
+          style={{ width: '100%', height: '75vh', border: 0, borderRadius: 16, background: '#0b1220' }}
+        />
       )}
       {tab === 'ajustes' && config && (
         <section>

@@ -28,6 +28,7 @@ import CotizacionesServicio from './pages/CotizacionesServicio'
 import Contabilidad from './pages/Contabilidad'
 import AlarmasProceso from './pages/AlarmasProceso'
 import MovilAlarmas from './pages/MovilAlarmas'
+import RookBooks from './pages/RookBooks'
 import CatalogoLanding from './pages/CatalogoLanding'
 import Chatbot from './components/Chatbot'
 import './index.css'
@@ -48,6 +49,7 @@ function AppRoutes() {
         <Route path="productos" element={<Productos />} />
         <Route path="cotizaciones-espera" element={<CotizacionesEspera />} />
         <Route path="alarmas-proceso" element={<AlarmasProceso />} />
+        <Route path="rookbooks" element={<RookBooks />} />
         <Route path="clientes" element={<Clientes />} />
         <Route path="vendedores" element={<AdminOnlyRoute><Vendedores /></AdminOnlyRoute>} />
         <Route path="videos-promocionales" element={<VideosPromocionales />} />
