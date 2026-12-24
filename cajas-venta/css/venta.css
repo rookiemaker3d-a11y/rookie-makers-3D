@@ -11,30 +11,57 @@ body.venta-editor .app {
   height: auto;
 }
 
+:root,
+html[data-venta-theme="oscuro"] {
+  --venta-bg: #16130f;
+  --venta-panel: #221c16;
+  --venta-ink: #f6efe4;
+  --venta-muted: #cbbba6;
+  --venta-line: #3a3128;
+  --venta-accent: #e08a2c;
+  --venta-accent-2: #f3c27a;
+  --venta-bar: #2a2118;
+  --venta-input: #16130f;
+  --venta-aviso: #3a2a16;
+}
+
+html[data-venta-theme="claro"] {
+  --venta-bg: #f4efe6;
+  --venta-panel: #fffaf3;
+  --venta-ink: #1a120b;
+  --venta-muted: #6b5b4b;
+  --venta-line: #d9cbb8;
+  --venta-accent: #c46f16;
+  --venta-accent-2: #8a4b0d;
+  --venta-bar: #fff7ec;
+  --venta-input: #ffffff;
+  --venta-aviso: #fff1d6;
+}
+
 .venta-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
   padding: 8px 14px;
-  background: #2a2118;
-  border-bottom: 1px solid #3a3128;
-  color: #f6efe4;
+  background: var(--venta-bar);
+  border-bottom: 1px solid var(--venta-line);
+  color: var(--venta-ink);
   font-size: 0.9rem;
 }
 .venta-bar .venta-link {
-  color: #f3c27a;
+  color: var(--venta-accent-2);
 }
 .venta-bar input {
   width: 7.5rem;
   margin-left: 6px;
   padding: 6px 8px;
   border-radius: 8px;
-  border: 1px solid #3a3128;
-  background: #16130f;
-  color: #f6efe4;
+  border: 1px solid var(--venta-line);
+  background: var(--venta-input);
+  color: var(--venta-ink);
 }
-.venta-msg { color: #f3c27a; }
+.venta-msg { color: var(--venta-accent-2); }
 .venta-bloqueado #exportPdfBtn,
 .venta-bloqueado #exportPdfBtnPanel,
 .venta-bloqueado #exportPdfBtnBar {
@@ -44,8 +71,8 @@ body.venta-editor .app {
 body.venta-tienda {
   min-height: 100%;
   height: auto;
-  background: #16130f;
-  color: #f6efe4;
+  background: var(--venta-bg);
+  color: var(--venta-ink);
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 .tienda {
@@ -53,35 +80,44 @@ body.venta-tienda {
   margin: 0 auto;
   padding: 28px 18px 48px;
 }
+.tienda-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
 .tienda h1 { margin: 0 0 8px; }
-.tienda .lead { color: #cbbba6; margin: 0 0 22px; }
+.tienda .lead { color: var(--venta-muted); margin: 0 0 22px; }
 .tarjeta {
-  background: #221c16;
-  border: 1px solid #3a3128;
+  background: var(--venta-panel);
+  border: 1px solid var(--venta-line);
   border-radius: 14px;
   padding: 16px;
   margin-bottom: 16px;
 }
 .tarjeta h2 { margin: 0 0 12px; font-size: 1.05rem; }
 .campo { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-.campo label { color: #cbbba6; font-size: 0.85rem; }
+.campo label { color: var(--venta-muted); font-size: 0.85rem; }
 .campo input, .campo textarea {
   padding: 8px 10px;
   border-radius: 8px;
-  border: 1px solid #3a3128;
-  background: #16130f;
-  color: #f6efe4;
+  border: 1px solid var(--venta-line);
+  background: var(--venta-input);
+  color: var(--venta-ink);
 }
 .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .aviso {
-  background: #3a2a16;
-  border: 1px solid #e08a2c;
+  background: var(--venta-aviso);
+  border: 1px solid var(--venta-accent);
   border-radius: 10px;
   padding: 10px 12px;
   margin: 10px 0;
 }
-.ok { color: #b7e0a8; }
-.error { color: #f0a8a0; }
+.ok { color: #2f7d4a; }
+.error { color: #b42318; }
+html[data-venta-theme="oscuro"] .ok { color: #b7e0a8; }
+html[data-venta-theme="oscuro"] .error { color: #f0a8a0; }
 .lista { list-style: none; padding: 0; margin: 0; }
 .lista li {
   display: flex;
@@ -90,21 +126,61 @@ body.venta-tienda {
   justify-content: space-between;
   align-items: center;
   padding: 10px 0;
-  border-bottom: 1px solid #3a3128;
+  border-bottom: 1px solid var(--venta-line);
 }
-.pie { margin-top: 24px; color: #cbbba6; font-size: 0.85rem; }
-.pie a { color: #f3c27a; }
+.pie { margin-top: 24px; color: var(--venta-muted); font-size: 0.85rem; }
+.pie a { color: var(--venta-accent-2); }
 .btn {
-  border: 1px solid #f6efe4;
+  border: 1px solid var(--venta-ink);
   background: transparent;
-  color: #f6efe4;
+  color: var(--venta-ink);
   border-radius: 999px;
   padding: 8px 14px;
   cursor: pointer;
 }
 .btn-accent {
-  background: #e08a2c;
-  border-color: #e08a2c;
+  background: var(--venta-accent);
+  border-color: var(--venta-accent);
   color: #1a120b;
   font-weight: 650;
+}
+
+html[data-venta-theme="claro"] body.venta-editor,
+html[data-venta-theme="claro"] body.venta-editor .app {
+  background: var(--venta-bg);
+  color: var(--venta-ink);
+}
+html[data-venta-theme="claro"] body.venta-editor .topbar,
+html[data-venta-theme="claro"] body.venta-editor .panel,
+html[data-venta-theme="claro"] body.venta-editor .statusbar {
+  background: var(--venta-panel);
+  color: var(--venta-ink);
+  border-color: var(--venta-line);
+}
+html[data-venta-theme="claro"] body.venta-editor .brand span,
+html[data-venta-theme="claro"] body.venta-editor .note,
+html[data-venta-theme="claro"] body.venta-editor .hint {
+  color: var(--venta-muted);
+}
+html[data-venta-theme="claro"] body.venta-editor .btn {
+  border-color: var(--venta-ink);
+  color: var(--venta-ink);
+}
+html[data-venta-theme="claro"] body.venta-editor .btn-accent,
+html[data-venta-theme="claro"] body.venta-editor .btn.is-on,
+html[data-venta-theme="claro"] body.venta-editor .tab.is-on {
+  background: var(--venta-accent);
+  border-color: var(--venta-accent);
+  color: #1a120b;
+}
+html[data-venta-theme="claro"] body.venta-editor input,
+html[data-venta-theme="claro"] body.venta-editor select,
+html[data-venta-theme="claro"] body.venta-editor .tab {
+  background: var(--venta-input);
+  color: var(--venta-ink);
+  border-color: var(--venta-line);
+}
+html[data-venta-theme="claro"] body.venta-editor .stage,
+html[data-venta-theme="claro"] body.venta-editor .view {
+  background: #efe6d8;
 }

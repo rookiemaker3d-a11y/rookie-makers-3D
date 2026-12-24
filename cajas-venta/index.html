@@ -4,12 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Cajas para vender</title>
-  <link rel="stylesheet" href="css/venta.css?v=venta1" />
+  <link rel="stylesheet" href="css/venta.css?v=venta2" />
+  <script src="js/venta-base.js?v=venta2"></script>
+  <script src="js/venta-tema.js?v=venta2"></script>
 </head>
 <body class="venta-tienda">
   <main class="tienda">
-    <h1>Cajas para vender</h1>
+    <div class="tienda-top">
+      <h1>Cajas para vender</h1>
+      <button class="btn" id="ventaTemaBtn" type="button">Modo claro</button>
+    </div>
     <p class="lead">Crea tu perfil, diseña la caja y paga <strong>15</strong> por diseño, con ofertas si el dueño las publica. El pago es solo por transferencia.</p>
+    <p class="aviso" id="avisoStaff" hidden>Hay una sesión del ERP en este navegador. Esa sesión no abre esta app. Entra con tu perfil de cliente.</p>
 
     <section class="tarjeta" id="seccionAlta">
       <h2>Crear perfil</h2>
@@ -59,8 +65,8 @@
       <ul class="lista" id="listaDisenos"></ul>
     </section>
 
-    <p class="pie">Esta app es para clientes. El personal usa Cajas Funko en el ERP. <a href="/dueno.html">Dueño</a></p>
+    <p class="pie">Esta app es para clientes. El personal usa Cajas Funko en el ERP.</p>
   </main>
-  <script src="js/venta.js?v=venta1"></script>
+  <script src="js/venta.js?v=venta2"></script>
 </body>
 </html>

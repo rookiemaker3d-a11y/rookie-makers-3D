@@ -5,6 +5,8 @@ import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
 import AdminOnlyRoute from './components/AdminOnlyRoute'
 import Login from './pages/Login'
+import LoginChooser from './pages/LoginChooser'
+import LoginCajas from './pages/LoginCajas'
 import Dashboard from './pages/Dashboard'
 import Calculadora from './pages/Calculadora'
 import Productos from './pages/Productos'
@@ -40,7 +42,9 @@ function AppRoutes() {
   const { user } = useAuth()
   return (
     <Routes>
-      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+      <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginChooser />} />
+      <Route path="/login/erp" element={user ? <Navigate to="/" replace /> : <Login />} />
+      <Route path="/login/cajas" element={<LoginCajas />} />
       <Route path="/movil" element={<MovilAlarmas />} />
       <Route path="/cotizador" element={<Cotizador />} />
       <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>

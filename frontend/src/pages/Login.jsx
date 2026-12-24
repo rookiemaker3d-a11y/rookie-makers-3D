@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import QRCode from 'qrcode'
 import { LogIn, Sun, Moon } from 'lucide-react'
@@ -104,7 +104,7 @@ export default function Login() {
           </button>
         </div>
         <h1 className="text-2xl font-bold text-center mb-2" style={{ color: 'var(--theme-text)' }}>Rookie Makers 3D</h1>
-        <p className="text-center mb-6" style={{ color: 'var(--theme-text-muted)' }}>{mfaStep ? 'Código de autenticación' : 'Iniciar sesión'}</p>
+        <p className="text-center mb-6" style={{ color: 'var(--theme-text-muted)' }}>{mfaStep ? 'Código de autenticación' : 'Entrar al ERP'}</p>
         {mfaStep ? (
           <form onSubmit={handleMfaSubmit} className="space-y-4">
             {error && (
@@ -206,8 +206,9 @@ export default function Login() {
           </button>
         </form>
         )}
-        <p className="text-center mt-6" style={{ color: 'var(--theme-text-muted)' }}>
-          <a href="/../" className="text-sm underline hover:opacity-90">
+        <p className="text-center mt-6 space-y-2" style={{ color: 'var(--theme-text-muted)' }}>
+          <Link to="/login" className="block text-sm underline hover:opacity-90">Elegir otro acceso</Link>
+          <a href="/../" className="block text-sm underline hover:opacity-90">
             Volver a la web pública
           </a>
         </p>

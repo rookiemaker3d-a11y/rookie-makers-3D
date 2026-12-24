@@ -2,12 +2,13 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { cajasFunkoStatic } from './cajasFunkoStatic.js'
+import { cajasVentaStatic } from './cajasVentaStatic.js'
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
   // En producción el ERP vive bajo /app/; la web pública va en / (landing-dist).
   base: command === 'build' ? '/app/' : '/',
-  plugins: [react(), tailwindcss(), cajasFunkoStatic()],
+  plugins: [react(), tailwindcss(), cajasFunkoStatic(), cajasVentaStatic()],
   build: {
     chunkSizeWarningLimit: 3000,
     rollupOptions: {
@@ -21,6 +22,13 @@ export default defineConfig(({ command }) => ({
   },
   server: {
     port: 5173,
-    proxy: { '/api': { target: 'http://127.0.0.1:8001', changeOrigin: true } },
+    proxy: {
+      '/cajas-venta-api': {
+        target: 'http://127.0.0.1:8091',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/cajas-venta-api/, '/api'),
+      },
+      '/api': { target: 'http://127.0.0.1:8001', changeOrigin: true },
+    },
   },
 }))

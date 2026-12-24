@@ -8,7 +8,7 @@
   async function api(path, opts) {
     const headers = Object.assign({ "Content-Type": "application/json" }, (opts && opts.headers) || {});
     if (token()) headers.Authorization = "Bearer " + token();
-    const res = await fetch(path, Object.assign({}, opts, { headers: headers }));
+    const res = await fetch(window.CajasVenta.api(path), Object.assign({}, opts, { headers: headers }));
     const data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || "No se pudo completar.");
     return data;
@@ -49,7 +49,7 @@
       info.textContent = d.titulo + " · precio " + d.precio + " · " + estadoTexto(d);
       const abrir = document.createElement("a");
       abrir.className = "btn";
-      abrir.href = "/editor.html?diseno=" + encodeURIComponent(d.id);
+      abrir.href = window.CajasVenta.href("editor.html?diseno=" + encodeURIComponent(d.id));
       abrir.textContent = "Abrir diseño";
       li.appendChild(info);
       li.appendChild(abrir);
@@ -61,6 +61,10 @@
   }
 
   async function boot() {
+    if (window.CajasVenta.staffSession() && !token()) {
+      const aviso = document.getElementById("avisoStaff");
+      if (aviso) aviso.hidden = false;
+    }
     if (token()) {
       try {
         await pintarPerfil();
@@ -116,7 +120,7 @@
       method: "POST",
       body: JSON.stringify({ titulo: "Diseño de caja" }),
     });
-    location.href = "/editor.html?diseno=" + encodeURIComponent(data.id);
+    location.href = window.CajasVenta.href("editor.html?diseno=" + encodeURIComponent(data.id));
   });
 
   document.getElementById("salirBtn").addEventListener("click", function () {

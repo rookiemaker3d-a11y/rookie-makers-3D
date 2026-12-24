@@ -13,7 +13,7 @@
   async function api(path, opts) {
     const headers = Object.assign({ "Content-Type": "application/json" }, (opts && opts.headers) || {});
     if (token()) headers.Authorization = "Bearer " + token();
-    const res = await fetch(path, Object.assign({}, opts, { headers: headers }));
+    const res = await fetch(window.CajasVenta.api(path), Object.assign({}, opts, { headers: headers }));
     const data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw new Error(data.error || "No se pudo completar.");
     return data;
@@ -62,7 +62,7 @@
 
   async function cargar() {
     if (!token() || !disenoId) {
-      location.href = "/";
+      location.href = window.CajasVenta.href("");
       return;
     }
     diseno = await api("/api/disenos/" + encodeURIComponent(disenoId));
@@ -102,6 +102,6 @@
   }, 50);
 
   cargar().catch(function () {
-    location.href = "/";
+    location.href = window.CajasVenta.href("");
   });
 })();
