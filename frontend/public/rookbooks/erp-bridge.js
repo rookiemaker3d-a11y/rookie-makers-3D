@@ -8,9 +8,17 @@
   let writable = [];
   let timer = null;
   let archives = [];
+  let lastRemote = '';
+  let applyingRemote = false;
+
+  function apiRoot() {
+    const custom = (window.ROOKBOOKS_API || '').replace(/\/$/, '');
+    return custom;
+  }
 
   function api(path, options) {
-    return fetch('/api' + path, {
+    return fetch(apiRoot() + '/api' + path, {
+      cache: 'no-store',
       ...options,
       headers: {
         'Content-Type': 'application/json',
@@ -39,12 +47,17 @@
   const rawGet = localStorage.getItem.bind(localStorage);
   localStorage.setItem = function (key, value) {
     rawSet(key, value);
-    if (key !== STORE || !token) return;
+    if (key !== STORE || !token || applyingRemote) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
       let state = null;
       try { state = JSON.parse(value); } catch (_) { return; }
-      api('/rookbooks', { method: 'PUT', body: JSON.stringify({ state }) }).catch(() => {});
+      api('/rookbooks', { method: 'PUT', body: JSON.stringify({ state }) })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.state) lastRemote = JSON.stringify(data.state);
+        })
+        .catch(() => {});
     }, 400);
   };
   localStorage.getItem = function (key) {
@@ -72,6 +85,32 @@
     Arch._erp = true;
   }
 
+  function busyEditing() {
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = (el.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'select' || tag === 'textarea';
+  }
+
+  async function pullRemote() {
+    if (!token || applyingRemote || busyEditing()) return;
+    try {
+      const res = await api('/rookbooks');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || !data.state) return;
+      const incoming = JSON.stringify(data.state);
+      if (!incoming || incoming === lastRemote) return;
+      const current = rawGet(STORE) || '';
+      lastRemote = incoming;
+      if (incoming === current) return;
+      applyingRemote = true;
+      rawSet(STORE, incoming);
+      applyingRemote = false;
+      location.reload();
+    } catch (_) {}
+  }
+
   window.RookBooksErp = {
     start: async function () {
       if (!token) {
@@ -87,7 +126,10 @@
       tabs = data.tabs || tabs;
       writable = data.puede_escribir || [];
       archives = Array.isArray(data.archives) ? data.archives : [];
-      if (data.state) rawSet(STORE, JSON.stringify(data.state));
+      if (data.state) {
+        rawSet(STORE, JSON.stringify(data.state));
+        lastRemote = JSON.stringify(data.state);
+      }
       const load = (src) => new Promise((resolve, reject) => {
         const s = document.createElement('script');
         s.src = src;
@@ -98,9 +140,10 @@
       await load('engine.js?v=8');
       await load('archives.js?v=2');
       wrapArchives();
-      await load('app.js?v=15');
+      await load('app.js?v=16');
       setTimeout(applyProfile, 300);
       setInterval(applyProfile, 1500);
+      setInterval(pullRemote, 2500);
       const note = document.createElement('div');
       note.textContent = role === 'administrador' ? 'Administrador' : role === 'vendedor_ventas' ? 'Vendedor de ventas' : 'Diseñador';
       note.style.cssText = 'position:fixed;top:8px;right:72px;font:12px sans-serif;opacity:.7;z-index:20';

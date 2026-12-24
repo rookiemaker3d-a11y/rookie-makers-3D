@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#0b1220"/>
+<title>RookBooks · Estado de Resultados</title>
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="icon" href="icons/icon-192.png"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="app.css?v=8"/>
+</head>
+<body>
+<div class="app-shell">
+  <header class="header px-4 py-3 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <img src="icons/icon-192.png" alt="RookBooks" class="logo"/>
+      <div class="min-w-0">
+        <div class="font-extrabold text-sm truncate" id="hdr-name">RookBooks</div>
+        <div class="text-[10px] muted truncate" id="hdr-sub">Estado de Resultados</div>
+      </div>
+    </div>
+    <div class="flex gap-1">
+      <button type="button" class="btn btn-ghost" onclick="toggleTheme()">Tema</button>
+    </div>
+  </header>
+  <main>
+    <section id="view-dashboard" class="section"></section>
+    <section id="view-pnl" class="section hidden"></section>
+    <section id="view-sales" class="section hidden"></section>
+    <section id="view-expenses" class="section hidden"></section>
+    <section id="view-products" class="section hidden"></section>
+    <section id="view-assets" class="section hidden"></section>
+    <section id="view-archive" class="section hidden"></section>
+    <section id="view-config" class="section hidden"></section>
+  </main>
+</div>
+<nav class="nav-dock"><div class="nav-inner">
+  <button class="nav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">Inicio</button>
+  <button class="nav-btn" data-tab="pnl" onclick="switchTab('pnl')">P&amp;L</button>
+  <button class="nav-btn" data-tab="sales" onclick="switchTab('sales')">Ventas</button>
+  <button class="nav-btn" data-tab="expenses" onclick="switchTab('expenses')">Gastos</button>
+  <button class="nav-btn" data-tab="products" onclick="switchTab('products')">Productos</button>
+  <button class="nav-btn" data-tab="assets" onclick="switchTab('assets')">Activos</button>
+  <button class="nav-btn" data-tab="archive" onclick="switchTab('archive')">Archivo</button>
+  <button class="nav-btn" data-tab="config" onclick="switchTab('config')">Config</button>
+</div></nav>
+<div id="pnl-modal" class="modal-back hidden"></div>
+<div id="print-root" class="print-root hidden"></div>
+<div id="toast" class="toast hidden"></div>
+<input type="file" id="import-file" accept="application/json,.json" class="hidden" onchange="importBackup(event)"/>
+<script src="erp-bridge.js"></script>
+<script>window.RookBooksErp.start();</script>
+</body>
+</html>

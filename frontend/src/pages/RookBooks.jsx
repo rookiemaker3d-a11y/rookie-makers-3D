@@ -3,7 +3,7 @@ export default function RookBooks() {
   return (
     <div className="space-y-3">
       <h1 className="theme-text text-xl font-semibold">RookBooks</h1>
-      <p className="theme-text-muted text-sm">Estado de resultados. Las pestañas dependen de tu perfil.</p>
+      <p className="theme-text-muted text-sm">Estado de resultados. Las pestañas dependen de tu perfil. Lo que se guarda en la app de escritorio RookBooks aparece aquí por la red local.</p>
       <iframe
         title="RookBooks"
         src={src}

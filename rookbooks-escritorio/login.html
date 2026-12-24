@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>RookBooks Escritorio</title>
+  <style>
+    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#0b1220; color:#e8eefc; font-family:Segoe UI,sans-serif; }
+    form { width:min(380px,92vw); background:#121a2b; padding:24px; border-radius:16px; display:grid; gap:12px; }
+    h1 { margin:0; font-size:20px; }
+    p { margin:0; opacity:.75; font-size:13px; }
+    input, button { font:inherit; padding:10px 12px; border-radius:10px; border:1px solid #2a3a58; }
+    input { background:#0b1220; color:#e8eefc; }
+    button { background:#3dd6c6; color:#06201c; font-weight:700; cursor:pointer; border:0; }
+    .err { color:#ff8d8d; }
+  </style>
+</head>
+<body>
+  <form id="f">
+    <h1>RookBooks</h1>
+    <p>App de escritorio. Entra con el usuario del ERP. Los cambios se guardan en el ERP por WiFi.</p>
+    <div id="login-fields">
+      <input id="email" type="email" placeholder="Correo" autocomplete="username" required/>
+      <input id="password" type="password" placeholder="Contraseña" autocomplete="current-password" required/>
+    </div>
+    <div id="mfa-fields" hidden>
+      <p id="mfa-msg">Escribe el código de la app del teléfono.</p>
+      <input id="code" inputmode="numeric" placeholder="Código"/>
+    </div>
+    <p id="err" class="err" hidden></p>
+    <button type="submit">Entrar</button>
+  </form>
+  <script>
+    const f = document.getElementById('f');
+    const err = document.getElementById('err');
+    let mfa = null;
+    function showErr(msg) { err.hidden = !msg; err.textContent = msg || ''; }
+    async function post(path, body) {
+      const res = await fetch('/api' + path, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'No se pudo entrar');
+      return data;
+    }
+    function entrarSesion(data) {
+      localStorage.setItem('token', data.access_token);
+      localStorage.setItem('user', JSON.stringify(data.user));
+      if (data.device_token) localStorage.setItem('device_token', data.device_token);
+      location.href = '/wallet/index.html';
+    }
+    if (localStorage.getItem('token')) location.replace('/wallet/index.html');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showErr('');
+      try {
+        if (mfa) {
+          const data = await post('/auth/mfa/verify-login', { temp_token: mfa.temp_token, code: document.getElementById('code').value });
+          if (data.mfa_required) { mfa = data; return; }
+          entrarSesion(data);
+          return;
+        }
+        const data = await post('/auth/login', {
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value,
+          device_token: localStorage.getItem('device_token') || ''
+        });
+        if (data.mfa_required) {
+          mfa = data;
+          document.getElementById('login-fields').hidden = true;
+          document.getElementById('mfa-fields').hidden = false;
+          document.getElementById('mfa-msg').textContent = data.channel === 'email'
+            ? 'Escribe el código del correo.'
+            : 'Escribe el código de la app del teléfono.';
+          return;
+        }
+        entrarSesion(data);
+      } catch (ex) {
+        showErr(ex.message || 'No se pudo entrar');
+      }
+    });
+  </script>
+</body>
+</html>

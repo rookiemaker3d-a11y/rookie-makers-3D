@@ -1117,7 +1117,7 @@
   };
 
   window.resetAll = resetAll;
-  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
+  if ('serviceWorker' in navigator && !window.RookBooksErp) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();

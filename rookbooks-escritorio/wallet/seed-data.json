@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "config": {
+    "businessName": "Rookie Makers 3D",
+    "year": 2026,
+    "electricityCostPerKwh": 3.0,
+    "printerWatts": 150.0,
+    "laborCostPerHour": 60.0,
+    "scrapRate": 0.05,
+    "activePrinters": 3,
+    "hoursPerPrinterMonth": 400.0,
+    "taxRate": 0.0,
+    "taxBase": "Ventas netas",
+    "channels": [
+      {
+        "name": "Mercado Libre",
+        "commissionPct": 0.17,
+        "fixedFee": 0.0
+      },
+      {
+        "name": "Amazon",
+        "commissionPct": 0.15,
+        "fixedFee": 0.0
+      },
+      {
+        "name": "TikTok Shop",
+        "commissionPct": 0.08,
+        "fixedFee": 0.0
+      },
+      {
+        "name": "Facebook Marketplace",
+        "commissionPct": 0.0,
+        "fixedFee": 0.0
+      },
+      {
+        "name": "B2B / Venta directa",
+        "commissionPct": 0.0,
+        "fixedFee": 0.0
+      }
+    ],
+    "materials": [
+      {
+        "name": "PLA",
+        "costPerKg": 350.0
+      },
+      {
+        "name": "PETG",
+        "costPerKg": 300.0
+      },
+      {
+        "name": "TPU",
+        "costPerKg": 600.0
+      },
+      {
+        "name": "ABS",
+        "costPerKg": 420.0
+      },
+      {
+        "name": "ASA",
+        "costPerKg": 520.0
+      },
+      {
+        "name": "RESINA",
+        "costPerKg": 413.0
+      }
+    ],
+    "expenseCategories": [
+      "Renta y espacio",
+      "Publicidad y marketing",
+      "Software y suscripciones",
+      "Mantenimiento y refacciones",
+      "Sueldos y honorarios",
+      "Contabilidad y legal",
+      "Transporte y logística",
+      "Otros gastos"
+    ]
+  },
+  "products": [
+    {
+      "sku": "P-001",
+      "name": "Rookie Pop Personalizado",
+      "category": "Accesorios 3D",
+      "material": "RESINA",
+      "weightG": 76.6,
+      "printHours": 4.5,
+      "laborMin": 200.0,
+      "packaging": 18.0,
+      "listPrice": 420.0
+    },
+    {
+      "sku": "P-002",
+      "name": "Rueda de la fortuna centrro de mesa",
+      "category": "Accesorios 3D",
+      "material": "PLA",
+      "weightG": 435.0,
+      "printHours": 17.3,
+      "laborMin": 30.0,
+      "packaging": 10.0,
+      "listPrice": 420.0
+    },
+    {
+      "sku": "P-003",
+      "name": "Sillas color",
+      "category": "Accesorios 3D",
+      "material": "PLA",
+      "weightG": 0.0,
+      "printHours": 7.2,
+      "laborMin": 0.0,
+      "packaging": 10.0,
+      "listPrice": 325.0
+    }
+  ],
+  "assets": [
+    {
+      "id": "as6",
+      "date": "2026-10-10",
+      "concept": "Impresora 3D Elegoo Saturn 4 Verde",
+      "cost": 8263.0,
+      "lifeMonths": 36
+    },
+    {
+      "id": "as7",
+      "date": "2026-04-27",
+      "concept": "Impresora 3D Elegoo Saturn 4 Ultra 16k",
+      "cost": 13099.66,
+      "lifeMonths": 36
+    },
+    {
+      "id": "as8",
+      "date": "2026-04-27",
+      "concept": "Elegoo Mercury Xs Bundle Estación de lavado y curado",
+      "cost": 3098.61,
+      "lifeMonths": 36
+    },
+    {
+      "id": "as9",
+      "date": "2025-06-19",
+      "concept": "Impresora 3D Creality Hi ",
+      "cost": 8989.65,
+      "lifeMonths": 36
+    },
+    {
+      "id": "as10",
+      "date": "2025-06-27",
+      "concept": "Creality CFS ",
+      "cost": 7587.08,
+      "lifeMonths": 36
+    },
+    {
+      "id": "as11",
+      "date": "2026-05-06",
+      "concept": "Creality K1 SE",
+      "cost": 3000.0,
+      "lifeMonths": 36
+    },
+    {
+      "id": "as12",
+      "date": "2023-11-23",
+      "concept": "Creality Ender 3 V3 SE",
+      "cost": 5062.17,
+      "lifeMonths": 36
+    }
+  ],
+  "expenses": [
+    {
+      "id": "g6",
+      "date": "2026-10-10",
+      "category": "Mantenimiento y refacciones",
+      "concept": "PFA elegoo ",
+      "amount": 959.0,
+      "notes": ""
+    }
+  ],
+  "sales": [
+    {
+      "id": "v6",
+      "date": "2026-10-14",
+      "channel": "Facebook Marketplace",
+      "sku": "P-001",
+      "qty": 51.0,
+      "unitPrice": 420.0,
+      "discount": 3276.0,
+      "shipping": 0.0
+    },
+    {
+      "id": "v7",
+      "date": "2026-10-18",
+      "channel": "B2B / Venta directa",
+      "sku": "P-002",
+      "qty": 10.0,
+      "unitPrice": 420.0,
+      "discount": 630.0,
+      "shipping": 0.0
+    }
+  ]
+}
