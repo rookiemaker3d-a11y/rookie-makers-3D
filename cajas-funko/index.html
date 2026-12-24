@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Cajas Funko — diseño de caja</title>
+  <link rel="stylesheet" href="css/app.css?v=ui1" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23e08a2c'/><rect x='8' y='6' width='16' height='20' rx='2' fill='%23f6efe4'/></svg>" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <button class="btn icon-btn" id="menuBtn" type="button">Panel</button>
+      <div class="brand">
+        <strong>Cajas Funko</strong>
+        <span>Diseña la caja, mira el plano y exporta a tamaño real</span>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn btn-accent" id="exportPdfBtn" type="button">Descargar PDF</button>
+    </header>
+
+    <div class="workspace">
+      <aside class="panel">
+        <div class="panel-tabs" role="tablist">
+          <button class="tab is-on" id="tabCaja" type="button" data-tab="caja">Caja</button>
+          <button class="tab" id="tabImagenes" type="button" data-tab="imagenes">Imágenes</button>
+          <button class="tab" id="tabTextos" type="button" data-tab="textos">Textos y colores</button>
+          <button class="tab" id="tabExportar" type="button" data-tab="exportar">Exportar</button>
+        </div>
+
+        <section class="tab-panel" id="panelCaja">
+          <h2>Tamaño</h2>
+          <div class="field">
+            <label for="presetSelect">Plantilla</label>
+            <select id="presetSelect">
+              <option value="estandar">Estándar PDF (100 × 150 × 100)</option>
+              <option value="six">Funko 6"</option>
+              <option value="ten">Funko 10"</option>
+              <option value="custom">Personalizado</option>
+            </select>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="widthMm">Ancho (mm)</label>
+              <input id="widthMm" type="number" min="30" max="600" step="0.5" />
+            </div>
+            <div class="field">
+              <label for="heightMm">Alto (mm)</label>
+              <input id="heightMm" type="number" min="30" max="800" step="0.5" />
+            </div>
+            <div class="field">
+              <label for="depthMm">Fondo (mm)</label>
+              <input id="depthMm" type="number" min="20" max="500" step="0.5" />
+            </div>
+          </div>
+          <h2>Ventana</h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="windowW">Ventana ancho (mm)</label>
+              <input id="windowW" type="number" min="10" max="580" step="0.5" />
+            </div>
+            <div class="field">
+              <label for="windowH">Ventana alto (mm)</label>
+              <input id="windowH" type="number" min="10" max="780" step="0.5" />
+            </div>
+          </div>
+          <h2>Pestañas</h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="flapMm">Pestaña (mm)</label>
+              <input id="flapMm" type="number" min="8" max="120" step="0.5" />
+            </div>
+            <div class="field">
+              <label for="glueMm">Pestaña de pegado (mm)</label>
+              <input id="glueMm" type="number" min="8" max="40" step="0.5" />
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="panelImagenes" hidden>
+          <h2>Imágenes</h2>
+          <p class="note">Arrastra una imagen a su tarjeta, o usa Cambiar. Si queda por debajo de 200 dpi, se avisa.</p>
+          <div class="img-card" data-drop="character">
+            <img id="thumbCharacter" alt="" />
+            <div class="img-meta">
+              <strong>Personaje</strong>
+              <p class="note" id="characterName">Sin personaje.</p>
+              <p class="note dpi-warn" id="dpiCharacter" hidden></p>
+              <div class="img-actions">
+                <label class="file-pick">Cambiar<input id="characterInput" class="sr-file" type="file" accept="image/*" /></label>
+                <button class="btn" id="clearCharacter" type="button">Quitar</button>
+              </div>
+            </div>
+          </div>
+          <div class="img-card" data-drop="character2">
+            <img id="thumbCharacter2" alt="" />
+            <div class="img-meta">
+              <strong>Segundo personaje</strong>
+              <p class="note" id="character2Name">Si no hay otro, se usa el personaje principal en pequeño.</p>
+              <p class="note dpi-warn" id="dpiCharacter2" hidden></p>
+              <div class="img-actions">
+                <label class="file-pick">Cambiar<input id="character2Input" class="sr-file" type="file" accept="image/*" /></label>
+                <button class="btn" id="clearCharacter2" type="button">Quitar</button>
+              </div>
+            </div>
+          </div>
+          <div class="img-card" data-drop="logoBox">
+            <img id="thumbLogoBox" alt="" />
+            <div class="img-meta">
+              <strong>Logo de la caja</strong>
+              <p class="note" id="logoBoxName">Sin logo de la caja.</p>
+              <p class="note dpi-warn" id="dpiLogoBox" hidden></p>
+              <div class="img-actions">
+                <label class="file-pick">Cambiar<input id="logoBoxInput" class="sr-file" type="file" accept="image/*" /></label>
+                <button class="btn" id="clearLogoBox" type="button">Quitar</button>
+              </div>
+            </div>
+          </div>
+          <div class="img-card" data-drop="logoBrand">
+            <img id="thumbLogoBrand" alt="" />
+            <div class="img-meta">
+              <strong>Logo de la marca</strong>
+              <p class="note" id="logoBrandName">Sin logo de la marca.</p>
+              <p class="note dpi-warn" id="dpiLogoBrand" hidden></p>
+              <div class="img-actions">
+                <label class="file-pick">Cambiar<input id="logoBrandInput" class="sr-file" type="file" accept="image/*" /></label>
+                <button class="btn" id="clearLogoBrand" type="button">Quitar</button>
+              </div>
+            </div>
+          </div>
+          <div class="img-card" data-drop="bgLeft">
+            <img id="thumbBgLeft" alt="" />
+            <div class="img-meta">
+              <strong>Fondo del lado izquierdo</strong>
+              <p class="note" id="bgLeftName">Sin fondo.</p>
+              <p class="note dpi-warn" id="dpiBgLeft" hidden></p>
+              <div class="img-actions">
+                <label class="file-pick">Cambiar<input id="bgLeftInput" class="sr-file" type="file" accept="image/*" /></label>
+                <button class="btn" id="clearBgLeft" type="button">Quitar</button>
+              </div>
+            </div>
+          </div>
+          <button class="btn" id="sampleArtBtn" type="button">Cargar muestra</button>
+        </section>
+
+        <section class="tab-panel" id="panelTextos" hidden>
+          <h2>Textos</h2>
+          <div class="field">
+            <label for="boxName">Nombre</label>
+            <input id="boxName" type="text" maxlength="40" placeholder="Nombre de la caja" />
+          </div>
+          <div class="field">
+            <label for="boxNumber">Número</label>
+            <input id="boxNumber" type="text" maxlength="8" placeholder="76" />
+          </div>
+          <div class="field">
+            <label for="backText">Texto de atrás</label>
+            <input id="backText" type="text" maxlength="180" placeholder="Texto breve para la cara de atrás" />
+          </div>
+          <div class="field">
+            <label for="character2Label">Nombre del segundo personaje</label>
+            <input id="character2Label" type="text" maxlength="40" placeholder="Nombre del segundo personaje" />
+          </div>
+          <div class="field">
+            <label for="warningText">Advertencia</label>
+            <input id="warningText" type="text" maxlength="180" />
+          </div>
+          <h2>Colores</h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="principalColor">Principal</label>
+              <input id="principalColor" type="color" value="#3ec4e0" />
+            </div>
+            <div class="field">
+              <label for="marcoColor">Marco</label>
+              <input id="marcoColor" type="color" value="#1c5fa4" />
+            </div>
+            <div class="field">
+              <label for="franjaColor">Franja inferior del frente</label>
+              <input id="franjaColor" type="color" value="#3ec4e0" />
+            </div>
+            <div class="field">
+              <label for="baseColor">Base</label>
+              <input id="baseColor" type="color" value="#163a6b" />
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="panelExportar" hidden>
+          <h2>Exportar</h2>
+          <div class="field">
+            <label for="pageSelect">Tamaño de hoja</label>
+            <select id="pageSelect">
+              <option value="carta">Carta</option>
+              <option value="a4">A4</option>
+              <option value="a3">A3</option>
+            </select>
+          </div>
+          <button class="btn btn-accent" id="exportPdfBtnPanel" type="button">Descargar PDF</button>
+          <p class="note">El PDF sale en 3 hojas carta, a milímetros reales. En la impresora elige 100% o tamaño real.</p>
+          <h2>Proyecto</h2>
+          <div class="img-actions">
+            <button class="btn" id="saveProjectBtn" type="button">Guardar proyecto</button>
+            <label class="file-pick">Abrir proyecto<input id="openProjectInput" class="sr-file" type="file" accept="application/json,.json" /></label>
+          </div>
+          <p class="note">El archivo .json guarda las imágenes y los ajustes.</p>
+          <h2>Modelo STL</h2>
+          <div class="field">
+            <label class="file-pick">Elegir STL<input id="stlInput" class="sr-file" type="file" accept=".stl,model/stl" /></label>
+          </div>
+          <div class="field">
+            <label for="stlPlace">Colocar figura</label>
+            <select id="stlPlace">
+              <option value="inside">Dentro de la caja</option>
+              <option value="beside">Al lado de la caja</option>
+            </select>
+          </div>
+          <p class="note" id="stlName">Ningún STL cargado.</p>
+          <button class="btn" id="sampleStlBtn" type="button">Cargar cubo de muestra</button>
+        </section>
+
+        <section class="face-edit" id="faceEdit">
+          <h2>Editar cara</h2>
+          <div class="face-btns" id="faceBtns">
+            <button class="btn" type="button" data-face="front">Frente</button>
+            <button class="btn" type="button" data-face="left">Izq.</button>
+            <button class="btn" type="button" data-face="right">Der.</button>
+            <button class="btn" type="button" data-face="back">Atrás</button>
+            <button class="btn" type="button" data-face="top">Tapa</button>
+            <button class="btn" type="button" data-face="bottom">Base</button>
+          </div>
+          <p class="note" id="faceEditNote">Ninguna cara seleccionada. Arrastra el plano para moverlo.</p>
+          <div id="faceControls" hidden>
+            <div class="field">
+              <label class="file-pick">Imagen de esta cara<input id="faceImageInput" class="sr-file" type="file" accept="image/*" /></label>
+              <p class="note" id="faceImageName">Usa el personaje general.</p>
+            </div>
+            <div class="ctrl">
+              <label for="adjustX">X (mm)</label>
+              <button class="btn mini" type="button" data-nudge="x" data-dir="-1">−</button>
+              <input id="adjustX" type="range" min="-80" max="80" step="0.5" value="0" />
+              <input id="adjustXNum" type="number" step="0.5" value="0" />
+              <button class="btn mini" type="button" data-nudge="x" data-dir="1">+</button>
+            </div>
+            <div class="ctrl">
+              <label for="adjustY">Y (mm)</label>
+              <button class="btn mini" type="button" data-nudge="y" data-dir="-1">−</button>
+              <input id="adjustY" type="range" min="-80" max="80" step="0.5" value="0" />
+              <input id="adjustYNum" type="number" step="0.5" value="0" />
+              <button class="btn mini" type="button" data-nudge="y" data-dir="1">+</button>
+            </div>
+            <div class="ctrl">
+              <label for="adjustZoom">Zoom (%)</label>
+              <button class="btn mini" type="button" data-nudge="zoom" data-dir="-1">−</button>
+              <input id="adjustZoom" type="range" min="10" max="400" step="1" value="100" />
+              <input id="adjustZoomNum" type="number" min="10" max="400" step="1" value="100" />
+              <button class="btn mini" type="button" data-nudge="zoom" data-dir="1">+</button>
+            </div>
+            <div class="face-actions">
+              <button class="btn" id="centerFaceBtn" type="button">Centrar</button>
+              <button class="btn" id="fitImageBtn" type="button">Ajustar</button>
+              <button class="btn" id="fillFaceBtn" type="button">Rellenar</button>
+              <button class="btn" id="resetFaceBtn" type="button">Restablecer</button>
+            </div>
+            <div class="field">
+              <label for="copyAdjustTo">Copiar ajuste a...</label>
+              <select id="copyAdjustTo">
+                <option value="">Elegir cara</option>
+                <option value="front">Frente</option>
+                <option value="left">Izq.</option>
+                <option value="right">Der.</option>
+                <option value="back">Atrás</option>
+                <option value="top">Tapa</option>
+                <option value="bottom">Base</option>
+              </select>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <main class="stage">
+        <div class="plan-bar" id="planBar">
+          <button class="btn is-on" id="btnView2d" type="button">Despiece</button>
+          <button class="btn" id="btnView3d" type="button">3D</button>
+          <button class="btn" id="btnViewPartes" type="button">Partes</button>
+          <span class="plan-zoom">Zoom <strong id="planZoomLabel">100%</strong></span>
+          <button class="btn" id="fitBtn" type="button">Encajar</button>
+          <label class="guide-toggle"><input id="showGuides" type="checkbox" checked /> Guías</label>
+          <button class="btn btn-accent" id="exportPdfBtnBar" type="button">Descargar PDF</button>
+        </div>
+        <div class="view" id="view2dWrap">
+          <canvas id="view2d"></canvas>
+          <div class="hint" id="planHint">Arrastra para mover · rueda o pellizco para acercar</div>
+        </div>
+        <div class="view" id="viewPartesWrap" hidden>
+          <canvas id="viewPartes"></canvas>
+          <div class="sheet-switch">
+            <button class="btn is-on" id="sheetBtn1" type="button">Hoja 1</button>
+            <button class="btn" id="sheetBtn2" type="button">Hoja 2</button>
+            <button class="btn" id="sheetBtn3" type="button">Hoja 3</button>
+          </div>
+          <div class="hint">Hoja carta a tamaño real · pulsa una cara para editarla</div>
+        </div>
+        <div class="view" id="view3dWrap" hidden>
+          <canvas id="view3d"></canvas>
+          <div class="hint">Arrastra para girar · rueda para acercar</div>
+        </div>
+      </main>
+    </div>
+
+    <footer class="statusbar">
+      <span>Caja: <strong id="boxSizeLabel">—</strong></span>
+      <span>Plano: <strong id="sheetSize">—</strong></span>
+      <span id="statusLine">Cargando…</span>
+    </footer>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="js/image-import.js?v=ui1"></script>
+  <script src="js/dieline.js?v=ui1"></script>
+  <script src="js/artwork.js?v=ui1"></script>
+  <script src="js/stl.js?v=ui1"></script>
+  <script src="js/preview3d.js?v=ui1"></script>
+  <script src="js/pdf-export.js?v=ui1"></script>
+  <script src="js/app.js?v=ui2"></script>
+</body>
+</html>

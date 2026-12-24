@@ -25,6 +25,7 @@ import {
   X as CloseIcon,
   Wrench,
   Landmark,
+  Box,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -38,6 +39,7 @@ const NAV = [
   { to: '/cotizaciones-espera', label: 'Cotizaciones espera', icon: FileText },
   { to: '/alarmas-proceso', label: 'Alarmas de pedidos', icon: Bell },
   { to: '/rookbooks', label: 'RookBooks', icon: Landmark },
+  { to: '/cajas-funko', label: 'Cajas Funko', icon: Box },
   { to: '/servicios', label: 'Servicio / reparación', icon: Wrench },
   { to: '/contabilidad', label: 'Contabilidad', icon: Landmark },
   { to: '/clientes', label: 'Clientes', icon: Users },
@@ -64,6 +66,7 @@ const NAV_VENDEDOR_VENTAS = [
   { to: '/cotizaciones-espera', label: 'Cotizaciones espera', icon: FileText },
   { to: '/alarmas-proceso', label: 'Alarmas de pedidos', icon: Bell },
   { to: '/rookbooks', label: 'RookBooks', icon: Landmark },
+  { to: '/cajas-funko', label: 'Cajas Funko', icon: Box },
   { to: '/servicios', label: 'Servicio / reparación', icon: Wrench },
   { to: '/contabilidad', label: 'Contabilidad', icon: Landmark },
   { to: '/configuracion', label: 'Configuración', icon: Settings },

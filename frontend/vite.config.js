@@ -1,12 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { cajasFunkoStatic } from './cajasFunkoStatic.js'
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
   // En producción el ERP vive bajo /app/; la web pública va en / (landing-dist).
   base: command === 'build' ? '/app/' : '/',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), cajasFunkoStatic()],
   build: {
     chunkSizeWarningLimit: 3000,
     rollupOptions: {
