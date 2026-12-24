@@ -5,9 +5,9 @@ html.erp-theme[data-erp-theme="dark"] {
   --ink: #f8fafc;
   --muted: #94a3b8;
   --line: rgba(255, 255, 255, 0.12);
-  --accent: #059669;
-  --accent-2: #6ee7b7;
-  --paper: #d9d1c3;
+  --accent: #3b82f6;
+  --accent-2: #93c5fd;
+  --paper: #1e3a5f;
   --radius: 12px;
   --btn-secondary: rgba(255, 255, 255, 0.08);
   --btn-secondary-text: #f8fafc;
@@ -21,9 +21,9 @@ html.erp-theme[data-erp-theme="light"] {
   --ink: #0f172a;
   --muted: #475569;
   --line: rgba(0, 0, 0, 0.18);
-  --accent: #059669;
-  --accent-2: #047857;
-  --paper: #e2e8f0;
+  --accent: #2563eb;
+  --accent-2: #1d4ed8;
+  --paper: #dbeafe;
   --btn-secondary: #e2e8f0;
   --btn-secondary-text: #0f172a;
   --input-bg: #ffffff;

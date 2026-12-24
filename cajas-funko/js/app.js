@@ -150,7 +150,8 @@
     canvas.style.height = wrap.clientHeight + "px";
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#d9d1c3";
+    const erpColors = window.CajasErpColors ? window.CajasErpColors() : null;
+    ctx.fillStyle = erpColors ? erpColors.canvas : "#d9d1c3";
     ctx.fillRect(0, 0, wrap.clientWidth, wrap.clientHeight);
     Dieline.drawDieline(ctx, layout, state.imageEls, {
       scale: state.zoom,
@@ -161,7 +162,7 @@
     if (state.faceSelected && layout.faces[state.adjustTarget]) {
       const box = layout.faces[state.adjustTarget];
       ctx.save();
-      ctx.strokeStyle = "#e08a2c";
+      ctx.strokeStyle = erpColors ? erpColors.select : "#e08a2c";
       ctx.lineWidth = 3;
       ctx.strokeRect(state.panX + box.x * state.zoom, state.panY + box.y * state.zoom, box.w * state.zoom, box.h * state.zoom);
       ctx.restore();
@@ -386,7 +387,8 @@
     canvas.style.height = wrap.clientHeight + "px";
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#d9d1c3";
+    const erpColors = window.CajasErpColors ? window.CajasErpColors() : null;
+    ctx.fillStyle = erpColors ? erpColors.canvas : "#d9d1c3";
     ctx.fillRect(0, 0, wrap.clientWidth, wrap.clientHeight);
     const sheet = currentSheet();
     const page = sheet.orientation === "landscape" ? { w: 279.4, h: 215.9 } : { w: 215.9, h: 279.4 };
@@ -405,7 +407,7 @@
         return face.key === state.adjustTarget || (state.adjustTarget === "top" && face.key === "top");
       });
       if (hit) {
-        ctx.strokeStyle = "#e08a2c";
+        ctx.strokeStyle = erpColors ? erpColors.select : "#e08a2c";
         ctx.lineWidth = 3;
         ctx.strokeRect(sx + hit.x * scale, sy + hit.y * scale, hit.w * scale, hit.h * scale);
       }

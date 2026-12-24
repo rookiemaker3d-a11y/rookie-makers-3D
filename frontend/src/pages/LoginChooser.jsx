@@ -42,10 +42,7 @@ export default function LoginChooser() {
             style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-bg-card-hover)', color: 'var(--theme-text)' }}
           >
             <LogIn className="w-5 h-5 shrink-0" />
-            <span>
-              <strong className="block">Entrar al ERP</strong>
-              <span className="text-sm" style={{ color: 'var(--theme-text-muted)' }}>Personal. Abre el ERP, cotizaciones, inventario y Cajas Funko.</span>
-            </span>
+            <strong>Entrar al ERP</strong>
           </Link>
           <Link
             to="/login/cajas"
@@ -53,10 +50,7 @@ export default function LoginChooser() {
             style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-bg-card-hover)', color: 'var(--theme-text)' }}
           >
             <Box className="w-5 h-5 shrink-0" />
-            <span>
-              <strong className="block">Entrar a cajas</strong>
-              <span className="text-sm" style={{ color: 'var(--theme-text-muted)' }}>Clientes. Abre solo la app de cajas, sin menús del ERP.</span>
-            </span>
+            <strong>Entrar a cajas</strong>
           </Link>
         </div>
         <p className="text-center mt-6" style={{ color: 'var(--theme-text-muted)' }}>

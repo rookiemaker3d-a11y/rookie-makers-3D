@@ -337,7 +337,8 @@
     ctx.translate(ox, oy);
     ctx.scale(scale, scale);
 
-    ctx.fillStyle = "#f4efe4";
+    const erpColors = global.CajasErpColors ? global.CajasErpColors() : null;
+    ctx.fillStyle = erpColors ? erpColors.panel : "#f4efe4";
     layout.panels.forEach((panel) => {
       drawPoly(ctx, panel.poly);
       ctx.fill();

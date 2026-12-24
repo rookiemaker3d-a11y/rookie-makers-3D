@@ -72,10 +72,7 @@ export default function LoginCajas() {
             {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
         </div>
-        <h1 className="text-2xl font-bold text-center mb-2" style={{ color: 'var(--theme-text)' }}>Cajas para clientes</h1>
-        <p className="text-center mb-4" style={{ color: 'var(--theme-text-muted)' }}>
-          Este acceso abre solo la app de cajas. No abre el ERP.
-        </p>
+        <h1 className="text-2xl font-bold text-center mb-6" style={{ color: 'var(--theme-text)' }}>Cajas para clientes</h1>
         {user && (
           <div className="rounded-lg border text-sm p-3 mb-4" style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-text-muted)' }}>
             Hay una sesión del ERP abierta. Esa sesión no sirve como cliente de cajas. Entra con un perfil de cliente.

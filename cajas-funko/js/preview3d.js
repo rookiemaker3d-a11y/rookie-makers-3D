@@ -14,7 +14,8 @@
     this.stlPlace = "inside";
     this.boxSize = { w: 100, h: 150, d: 100 };
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x6a5a48, 1.15);
+    const erpLight = global.CajasErpColors ? global.CajasErpColors() : null;
+    const hemi = new THREE.HemisphereLight(0xffffff, erpLight ? 0x1e3a5f : 0x6a5a48, 1.15);
     const dir = new THREE.DirectionalLight(0xffffff, 0.85);
     dir.position.set(80, 140, 90);
     this.scene.add(hemi, dir);
@@ -216,7 +217,8 @@
     const H = params.height;
     const D = params.depth;
     this.boxSize = { w: W, h: H, d: D };
-    const paper = "#f3ead8";
+    const erpColors = global.CajasErpColors ? global.CajasErpColors() : null;
+    const paper = erpColors ? erpColors.paper3d : "#f3ead8";
     const imgs = images || {};
 
     const frontWin = layout
@@ -256,7 +258,7 @@
     const back = makeFace(W, H, faceTexture(imgs.back, paper, false), false);
     back.position.z = -D / 2;
     back.rotation.y = Math.PI;
-    const left = makeFace(D, H, faceTexture(imgs.left, "#efe4cf", false), false);
+    const left = makeFace(D, H, faceTexture(imgs.left, erpColors ? erpColors.paper3d : "#efe4cf", false), false);
     left.position.x = -W / 2;
     left.rotation.y = -Math.PI / 2;
     const rightWin =
@@ -294,12 +296,12 @@
         [-hw, hh, -hd],
         [hw, hh, -hd],
       ],
-      faceTexture(lidImg, "#eadfcb", false),
+      faceTexture(lidImg, erpColors ? erpColors.paper3d : "#eadfcb", false),
       false,
       null,
       false
     );
-    const bottom = makeFace(W, D, faceTexture(imgs.bottom, "#eadfcb", false), false);
+    const bottom = makeFace(W, D, faceTexture(imgs.bottom, erpColors ? erpColors.paper3d : "#eadfcb", false), false);
     bottom.position.y = -H / 2;
     bottom.rotation.x = Math.PI / 2;
 
@@ -332,7 +334,7 @@
 
     const edges = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(W, H, D)),
-      new THREE.LineBasicMaterial({ color: 0x5a4632 })
+      new THREE.LineBasicMaterial({ color: erpColors ? 0x1d4ed8 : 0x5a4632 })
     );
     this.group.add(edges);
 
