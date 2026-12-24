@@ -1,7 +1,9 @@
 import { Box } from 'lucide-react'
+import { useTheme } from '../context/ThemeContext'
 
 export default function CajasFunko() {
-  const src = `${import.meta.env.BASE_URL}cajas-funko/index.html`
+  const { theme } = useTheme()
+  const src = `${import.meta.env.BASE_URL}cajas-funko/index.html?erp=1&theme=${theme === 'light' ? 'light' : 'dark'}`
   return (
     <div className="space-y-4">
       <section

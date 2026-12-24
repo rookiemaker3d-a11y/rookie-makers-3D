@@ -1,0 +1,129 @@
+html.erp-theme,
+html.erp-theme[data-erp-theme="dark"] {
+  --bg: rgb(2 5 21);
+  --panel: rgb(15 23 42);
+  --ink: #f8fafc;
+  --muted: #94a3b8;
+  --line: rgba(255, 255, 255, 0.12);
+  --accent: #059669;
+  --accent-2: #6ee7b7;
+  --paper: #d9d1c3;
+  --radius: 12px;
+  --btn-secondary: rgba(255, 255, 255, 0.08);
+  --btn-secondary-text: #f8fafc;
+  --input-bg: rgba(255, 255, 255, 0.04);
+  --bar: rgba(15, 23, 42, 0.92);
+}
+
+html.erp-theme[data-erp-theme="light"] {
+  --bg: #f1f5f9;
+  --panel: #ffffff;
+  --ink: #0f172a;
+  --muted: #475569;
+  --line: rgba(0, 0, 0, 0.18);
+  --accent: #059669;
+  --accent-2: #047857;
+  --paper: #e2e8f0;
+  --btn-secondary: #e2e8f0;
+  --btn-secondary-text: #0f172a;
+  --input-bg: #ffffff;
+  --bar: rgba(248, 250, 252, 0.96);
+}
+
+html.erp-theme,
+html.erp-theme body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+html.erp-theme .topbar,
+html.erp-theme .statusbar {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+html.erp-theme .brand span,
+html.erp-theme .note,
+html.erp-theme .field label,
+html.erp-theme .ctrl label {
+  color: var(--muted);
+}
+
+html.erp-theme .btn,
+html.erp-theme .file-pick {
+  border-radius: 12px;
+  border-color: var(--line);
+  background: var(--btn-secondary);
+  color: var(--btn-secondary-text);
+}
+
+html.erp-theme .btn:hover,
+html.erp-theme .btn.is-on,
+html.erp-theme .tab.is-on,
+html.erp-theme .btn-accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+html.erp-theme .panel {
+  background: var(--panel);
+  border-right-color: var(--line);
+}
+
+html.erp-theme .tab {
+  border-radius: 12px;
+  background: var(--btn-secondary);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html.erp-theme .panel h2 {
+  color: var(--muted);
+}
+
+html.erp-theme .field input,
+html.erp-theme .field select,
+html.erp-theme .ctrl input[type="number"],
+html.erp-theme .file-btn {
+  background: var(--input-bg);
+  color: var(--ink);
+  border-color: var(--line);
+  border-radius: 12px;
+}
+
+html.erp-theme .img-card {
+  background: var(--input-bg);
+  border-color: var(--line);
+  border-radius: 12px;
+}
+
+html.erp-theme .img-card img {
+  background: var(--bg);
+}
+
+html.erp-theme .img-card.is-drop {
+  border-color: var(--accent);
+}
+
+html.erp-theme .plan-bar,
+html.erp-theme .hint {
+  background: var(--bar);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+html.erp-theme .plan-zoom,
+html.erp-theme .guide-toggle {
+  color: var(--ink);
+}
+
+html.erp-theme .stage {
+  background: var(--paper);
+}
+
+html.erp-theme .statusbar strong {
+  color: var(--ink);
+}
