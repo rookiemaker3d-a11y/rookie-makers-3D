@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cajas para vender</title>
+  <link rel="stylesheet" href="css/venta.css?v=venta1" />
+</head>
+<body class="venta-tienda">
+  <main class="tienda">
+    <h1>Cajas para vender</h1>
+    <p class="lead">Crea tu perfil, diseña la caja y paga <strong>15</strong> por diseño, con ofertas si el dueño las publica. El pago es solo por transferencia.</p>
+
+    <section class="tarjeta" id="seccionAlta">
+      <h2>Crear perfil</h2>
+      <form id="formAlta">
+        <div class="campo">
+          <label for="altaNombre">Nombre</label>
+          <input id="altaNombre" name="nombre" type="text" maxlength="60" required />
+        </div>
+        <div class="campo">
+          <label for="altaCorreo">Correo</label>
+          <input id="altaCorreo" name="correo" type="email" maxlength="80" required />
+        </div>
+        <div class="campo">
+          <label for="altaClave">Clave</label>
+          <input id="altaClave" name="clave" type="password" minlength="6" maxlength="80" required />
+        </div>
+        <button class="btn btn-accent" type="submit">Crear perfil</button>
+        <p class="error" id="altaError" hidden></p>
+      </form>
+    </section>
+
+    <section class="tarjeta" id="seccionEntrar">
+      <h2>Entrar</h2>
+      <form id="formEntrar">
+        <div class="campo">
+          <label for="entrarCorreo">Correo</label>
+          <input id="entrarCorreo" type="email" required />
+        </div>
+        <div class="campo">
+          <label for="entrarClave">Clave</label>
+          <input id="entrarClave" type="password" required />
+        </div>
+        <button class="btn" type="submit">Entrar</button>
+        <p class="error" id="entrarError" hidden></p>
+      </form>
+    </section>
+
+    <section class="tarjeta" id="seccionPerfil" hidden>
+      <h2>Tu perfil</h2>
+      <p id="perfilResumen"></p>
+      <p>Precio por diseño de caja: <strong id="precioLista">15</strong></p>
+      <div class="fila">
+        <button class="btn btn-accent" id="nuevoDiseno" type="button">Empezar un diseño</button>
+        <button class="btn" id="salirBtn" type="button">Salir</button>
+      </div>
+      <h2>Tus diseños</h2>
+      <ul class="lista" id="listaDisenos"></ul>
+    </section>
+
+    <p class="pie">Esta app es para clientes. El personal usa Cajas Funko en el ERP. <a href="/dueno.html">Dueño</a></p>
+  </main>
+  <script src="js/venta.js?v=venta1"></script>
+</body>
+</html>

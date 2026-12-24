@@ -1,0 +1,110 @@
+html, body.venta-editor {
+  height: 100%;
+}
+body.venta-editor {
+  display: flex;
+  flex-direction: column;
+}
+body.venta-editor .app {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.venta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 14px;
+  background: #2a2118;
+  border-bottom: 1px solid #3a3128;
+  color: #f6efe4;
+  font-size: 0.9rem;
+}
+.venta-bar .venta-link {
+  color: #f3c27a;
+}
+.venta-bar input {
+  width: 7.5rem;
+  margin-left: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid #3a3128;
+  background: #16130f;
+  color: #f6efe4;
+}
+.venta-msg { color: #f3c27a; }
+.venta-bloqueado #exportPdfBtn,
+.venta-bloqueado #exportPdfBtnPanel,
+.venta-bloqueado #exportPdfBtnBar {
+  opacity: 0.7;
+}
+
+body.venta-tienda {
+  min-height: 100%;
+  height: auto;
+  background: #16130f;
+  color: #f6efe4;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+.tienda {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 18px 48px;
+}
+.tienda h1 { margin: 0 0 8px; }
+.tienda .lead { color: #cbbba6; margin: 0 0 22px; }
+.tarjeta {
+  background: #221c16;
+  border: 1px solid #3a3128;
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.tarjeta h2 { margin: 0 0 12px; font-size: 1.05rem; }
+.campo { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.campo label { color: #cbbba6; font-size: 0.85rem; }
+.campo input, .campo textarea {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #3a3128;
+  background: #16130f;
+  color: #f6efe4;
+}
+.fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.aviso {
+  background: #3a2a16;
+  border: 1px solid #e08a2c;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+.ok { color: #b7e0a8; }
+.error { color: #f0a8a0; }
+.lista { list-style: none; padding: 0; margin: 0; }
+.lista li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid #3a3128;
+}
+.pie { margin-top: 24px; color: #cbbba6; font-size: 0.85rem; }
+.pie a { color: #f3c27a; }
+.btn {
+  border: 1px solid #f6efe4;
+  background: transparent;
+  color: #f6efe4;
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.btn-accent {
+  background: #e08a2c;
+  border-color: #e08a2c;
+  color: #1a120b;
+  font-weight: 650;
+}

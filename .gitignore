@@ -36,3 +36,6 @@ imagenes/**/*.mov
 frontend/deploy-dist/
 
 .vercel
+
+# Datos locales de la app de cajas para vender (perfiles, pagos, PIN del dueño)
+cajas-venta/data/
