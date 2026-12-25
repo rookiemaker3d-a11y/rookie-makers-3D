@@ -99,9 +99,24 @@ const API_BASE = import.meta.env.VITE_API_URL || ''
     return u
   }, [])
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    const token = localStorage.getItem('token')
+    const deviceToken = localStorage.getItem('device_token') || ''
+    try {
+      if (token) {
+        await fetch(`${API_BASE}/api/auth/logout`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ device_token: deviceToken }),
+        })
+      }
+    } catch (_) {}
     localStorage.removeItem('token')
     localStorage.removeItem('user')
+    localStorage.removeItem('device_token')
     setUser(null)
   }, [])
 
@@ -120,6 +135,7 @@ const API_BASE = import.meta.env.VITE_API_URL || ''
       if (res.status === 401) {
         localStorage.removeItem('token')
         localStorage.removeItem('user')
+        localStorage.removeItem('device_token')
         setUser(null)
         setTimeout(() => { window.location.href = `${import.meta.env.BASE_URL}login` }, 100)
       }

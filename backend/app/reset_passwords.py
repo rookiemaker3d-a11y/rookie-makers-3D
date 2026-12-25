@@ -1,42 +1,40 @@
 """
 Reset de contraseñas de emergencia.
-Ejecutar en el VPS: docker compose exec backend python -m app.reset_passwords
+
+Las contraseñas ya no viven en este archivo. Este script no cambia usuarios.
+Para cambiar una contraseña, usa el ERP (Seguridad o Perfiles) o define
+RESET_PASSWORD en el entorno y indica RESET_USER_EMAIL. No imprime secretos.
 """
 import asyncio
-from app.database import AsyncSessionLocal, engine
-from app.models import User
-from app.auth import get_password_hash
+import os
+
 from sqlalchemy import select
 
-# Contraseñas seguras por rol
-PASSWORDS = {
-    "administrador": "AdminRookie2025!",
-    "vendedor": "VendedorRookie2025!",
-    "vendedor_ventas": "VentasRookie2025!",
-}
+from app.auth import get_password_hash, validate_password
+from app.database import AsyncSessionLocal
+from app.models import User
 
 
 async def reset_all():
+    email = (os.environ.get("RESET_USER_EMAIL") or "").strip().lower()
+    password = os.environ.get("RESET_PASSWORD") or ""
+    if not email or not password:
+        print("No se cambió ninguna contraseña.")
+        print("Define RESET_USER_EMAIL y RESET_PASSWORD en el entorno; no hay valores en el código.")
+        return
+    ok, msg = validate_password(password)
+    if not ok:
+        print(msg)
+        return
     async with AsyncSessionLocal() as db:
-        result = await db.execute(select(User).order_by(User.id))
-        users = result.scalars().all()
-
-        print("=" * 60)
-        print("RESET DE CONTRASEÑAS - ROOKIE MAKERS 3D")
-        print("=" * 60)
-        print()
-
-        for u in users:
-            pwd = PASSWORDS.get(u.role, "Rookie2025!")
-            u.password_hash = get_password_hash(pwd)
-            u.is_active = True
-            print(f"  ID {u.id:>3} | {u.role:<18} | {u.email:<35} | Nueva contraseña: {pwd} | activo=True")
-
+        result = await db.execute(select(User).where(User.email == email))
+        user = result.scalar_one_or_none()
+        if user is None:
+            print("Usuario no encontrado.")
+            return
+        user.password_hash = get_password_hash(password)
         await db.commit()
-        print()
-        print("=" * 60)
-        print(f"Total de usuarios actualizados: {len(users)}")
-        print("=" * 60)
+        print("Contraseña actualizada para el correo indicado. El valor no se muestra.")
 
 
 if __name__ == "__main__":

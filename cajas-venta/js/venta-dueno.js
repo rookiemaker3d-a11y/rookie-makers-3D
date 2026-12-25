@@ -119,6 +119,27 @@
     }
   });
 
+  document.getElementById("formPinCambiar").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    setMsg("pinCambiarError", "");
+    setMsg("pinCambiarOk", "");
+    try {
+      const data = await api("/api/dueno/pin-cambiar", {
+        method: "POST",
+        body: JSON.stringify({
+          pin_actual: document.getElementById("pinActual").value,
+          pin_nuevo: document.getElementById("pinNuevoCambio").value,
+        }),
+      });
+      sessionStorage.setItem(TOKEN_KEY, data.token);
+      document.getElementById("pinActual").value = "";
+      document.getElementById("pinNuevoCambio").value = "";
+      setMsg("pinCambiarOk", "PIN actualizado.");
+    } catch (err) {
+      setMsg("pinCambiarError", err.message, true);
+    }
+  });
+
   document.getElementById("formTransferencia").addEventListener("submit", async function (ev) {
     ev.preventDefault();
     const body = {};

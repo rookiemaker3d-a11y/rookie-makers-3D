@@ -1,6 +1,17 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings
 from pydantic import field_validator
 from functools import lru_cache
+
+# backend/app/config.py → backend/ y la raíz del repo. Ambos .env ya están en .gitignore.
+_BACKEND_DIR = Path(__file__).resolve().parents[1]
+_REPO_DIR = _BACKEND_DIR.parent
+_ENV_FILES = (
+    str(_REPO_DIR / ".env"),
+    str(_BACKEND_DIR / ".env"),
+)
+DEFAULT_SECRET_KEY = "rookie-makers-3d-secret-change-in-production"
 
 
 def _normalize_db_url(url: str) -> str:
@@ -19,7 +30,7 @@ class Settings(BaseSettings):
     app_name: str = "Rookie Makers 3D ERP"
     # SQLite por defecto; para PostgreSQL: postgresql+asyncpg://user:pass@host/db (Render inyecta postgresql://)
     database_url: str = "sqlite+aiosqlite:///./rookie_erp.db"
-    secret_key: str = "rookie-makers-3d-secret-change-in-production"
+    secret_key: str = DEFAULT_SECRET_KEY
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24 * 7  # 7 días: recargar o cerrar la página no pide la verificación otra vez
     use_https: bool = False  # Si True, se añade header Strict-Transport-Security (HSTS)
@@ -68,9 +79,22 @@ class Settings(BaseSettings):
         return v
 
     class Config:
-        env_file = ".env"
+        env_file = _ENV_FILES
+        env_file_encoding = "utf-8"
+        extra = "ignore"
+
+
+def _reject_insecure_secret(secret: str) -> None:
+    value = (secret or "").strip()
+    if not value or value == DEFAULT_SECRET_KEY or len(value) < 32:
+        raise RuntimeError(
+            "SECRET_KEY no es válida. Pon una clave larga y única en el archivo .env local; "
+            "el valor por defecto del código no se acepta."
+        )
 
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    loaded = Settings()
+    _reject_insecure_secret(loaded.secret_key)
+    return loaded

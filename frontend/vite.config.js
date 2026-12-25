@@ -26,6 +26,7 @@ export default defineConfig(({ command }) => ({
       '/cajas-venta-api': {
         target: 'http://127.0.0.1:8091',
         changeOrigin: true,
+        xfwd: true,
         rewrite: (p) => p.replace(/^\/cajas-venta-api/, '/api'),
       },
       '/api': { target: 'http://127.0.0.1:8001', changeOrigin: true },

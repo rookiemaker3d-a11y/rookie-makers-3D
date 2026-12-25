@@ -107,8 +107,8 @@ export default function Layout() {
     }
   }, [sidebarOpen])
 
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
+    await logout()
     navigate('/login')
   }
 

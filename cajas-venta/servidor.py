@@ -108,6 +108,19 @@ def find_session(data: dict, token: str) -> dict | None:
     return ses if isinstance(ses, dict) else None
 
 
+_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+def request_from_this_pc(handler: SimpleHTTPRequestHandler) -> bool:
+    """El PIN inicial solo se puede crear desde esta misma PC."""
+    peer = (handler.client_address[0] if handler.client_address else "") or ""
+    if peer not in _LOOPBACK:
+        return False
+    forwarded = handler.headers.get("X-Forwarded-For") or ""
+    hops = [part.strip() for part in forwarded.split(",") if part.strip()]
+    return all(hop in _LOOPBACK for hop in hops)
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -201,6 +214,8 @@ class Handler(SimpleHTTPRequestHandler):
             return {"pin_listo": bool(data["dueno"].get("pin_hash"))}, 200
         if method == "POST" and path == "/api/dueno/pin-inicial":
             return self.pin_inicial(body, data)
+        if method == "POST" and path == "/api/dueno/pin-cambiar":
+            return self.pin_cambiar(body, data)
         if method == "POST" and path == "/api/dueno/entrar":
             return self.entrar_dueno(body, data)
         if method == "GET" and path == "/api/dueno/panel":
@@ -335,11 +350,36 @@ class Handler(SimpleHTTPRequestHandler):
     def pin_inicial(self, body, data):
         if data["dueno"].get("pin_hash"):
             return {"error": "El PIN del dueño ya existe."}, 400
+        if not request_from_this_pc(self):
+            return {"error": "El PIN inicial solo se puede crear desde esta PC."}, 403
         pin = str(body.get("pin") or "")
         if len(pin) < 4:
             return {"error": "El PIN debe tener al menos 4 caracteres."}, 400
         salt = secrets.token_hex(16)
         data["dueno"] = {"salt": salt, "pin_hash": hash_secret(pin, salt)}
+        token = secrets.token_hex(24)
+        data["sesiones"][token] = {"tipo": "dueno"}
+        return {"token": token}, 200
+
+    def pin_cambiar(self, body, data):
+        salt = data["dueno"].get("salt") or ""
+        pin_hash = data["dueno"].get("pin_hash") or ""
+        if not pin_hash:
+            return {"error": "Primero crea el PIN del dueño."}, 400
+        actual = str(body.get("pin_actual") or "")
+        nuevo = str(body.get("pin_nuevo") or "")
+        if not hmac.compare_digest(pin_hash, hash_secret(actual, salt)):
+            return {"error": "PIN actual incorrecto."}, 401
+        if len(nuevo) < 4:
+            return {"error": "El PIN debe tener al menos 4 caracteres."}, 400
+        new_salt = secrets.token_hex(16)
+        data["dueno"] = {"salt": new_salt, "pin_hash": hash_secret(nuevo, new_salt)}
+        # Las sesiones de dueño anteriores dejan de valer.
+        data["sesiones"] = {
+            token: ses
+            for token, ses in (data.get("sesiones") or {}).items()
+            if not (isinstance(ses, dict) and ses.get("tipo") == "dueno")
+        }
         token = secrets.token_hex(24)
         data["sesiones"][token] = {"tipo": "dueno"}
         return {"token": token}, 200

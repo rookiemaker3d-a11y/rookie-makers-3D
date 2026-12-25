@@ -54,6 +54,18 @@
       </section>
 
       <section class="tarjeta">
+        <h2>Cambiar PIN</h2>
+        <p>Para cambiarlo hace falta el PIN actual.</p>
+        <form id="formPinCambiar">
+          <div class="campo"><label for="pinActual">PIN actual</label><input id="pinActual" type="password" required /></div>
+          <div class="campo"><label for="pinNuevoCambio">PIN nuevo</label><input id="pinNuevoCambio" type="password" minlength="4" maxlength="40" required /></div>
+          <button class="btn btn-accent" type="submit">Cambiar PIN</button>
+          <p class="error" id="pinCambiarError" hidden></p>
+          <p class="ok" id="pinCambiarOk" hidden></p>
+        </form>
+      </section>
+
+      <section class="tarjeta">
         <h2>Ofertas</h2>
         <p>El precio de lista es <strong>15</strong>. Una oferta cambia ese precio.</p>
         <form id="formOferta" class="fila">

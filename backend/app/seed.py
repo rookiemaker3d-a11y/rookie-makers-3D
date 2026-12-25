@@ -16,6 +16,15 @@ from app.database import Base, init_db, AsyncSessionLocal
 from app.models import User, Vendedor, Servicio, MaterialFilamento, InventarioFilamento
 from app.auth import get_password_hash
 
+
+def _password_from_env(*names: str) -> str | None:
+    """Lee una contraseña solo desde el entorno. Nunca hay un valor en este archivo."""
+    for name in names:
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return value
+    return None
+
 def _get_engine_and_session():
     url = os.environ.get("DATABASE_URL", "").strip()
     if url and "postgresql" in url:
@@ -115,18 +124,22 @@ async def _run_seed(db):
         r = await db.execute(select(User).where(User.email == "norbertomoro4@gmail.com"))
         u = r.scalar_one_or_none()
         if u is None:
-            db.add(User(
-                email="norbertomoro4@gmail.com",
-                password_hash=get_password_hash("admin123"),
-                role="administrador",
-                vendedor_id=None,
-                is_active=True,
-            ))
-            await db.commit()
+            admin_password = _password_from_env("SEED_ADMIN_PASSWORD")
+            if not admin_password:
+                print("No se creó el administrador: falta SEED_ADMIN_PASSWORD en el entorno local.")
+            else:
+                db.add(User(
+                    email="norbertomoro4@gmail.com",
+                    password_hash=get_password_hash(admin_password),
+                    role="administrador",
+                    vendedor_id=None,
+                    is_active=True,
+                ))
+                await db.commit()
         else:
+            # No reescribir el hash: la persona sigue entrando con su contraseña actual.
             u.role = "administrador"
             u.vendedor_id = None
-            u.password_hash = get_password_hash("admin123")
             u.is_active = True
             await db.commit()
 
@@ -140,7 +153,6 @@ async def _run_seed(db):
         # Migración: Emanuel/Fidel cambió de correo
         OLD_FIDEL_EMAIL = "rookiemakersd@gmail.com"
         NEW_FIDEL_EMAIL = "emanuelalamillo@gmail.com"
-        FIDEL_PASSWORD = "Fidel123!ctr"
 
         # Si existe un Vendedor con el correo viejo, migrarlo al nuevo
         r_old_v = await db.execute(select(Vendedor).where(Vendedor.correo == OLD_FIDEL_EMAIL))
@@ -170,11 +182,14 @@ async def _run_seed(db):
             r = await db.execute(select(User).where(User.email == v.correo))
             existing = r.scalar_one_or_none()
             if existing is None:
-                pwd = FIDEL_PASSWORD if v.correo == NEW_FIDEL_EMAIL else "vendedor123"
-                db.add(User(email=v.correo, password_hash=get_password_hash(pwd), role="vendedor", vendedor_id=v.id, is_active=True))
+                env_name = "SEED_FIDEL_PASSWORD" if v.correo == NEW_FIDEL_EMAIL else "SEED_VENDEDOR_PASSWORD"
+                pwd = _password_from_env(env_name)
+                if not pwd:
+                    print(f"No se creó el usuario {v.correo}: falta {env_name} en el entorno local.")
+                else:
+                    db.add(User(email=v.correo, password_hash=get_password_hash(pwd), role="vendedor", vendedor_id=v.id, is_active=True))
             else:
-                pwd = FIDEL_PASSWORD if v.correo == NEW_FIDEL_EMAIL else "vendedor123"
-                existing.password_hash = get_password_hash(pwd)
+                # Conservar el hash actual.
                 existing.vendedor_id = v.id
                 existing.is_active = True
         await db.commit()
@@ -188,18 +203,20 @@ async def _run_seed(db):
             if old_user:
                 old_user.email = "andrehoundsome019@gmail.com"
             else:
-                db.add(User(
-                    email="andrehoundsome019@gmail.com",
-                    password_hash=get_password_hash("Prueba123!."),
-                    role="vendedor_ventas",
-                    vendedor_id=None,
-                    is_active=True,
-                ))
+                ventas_password = _password_from_env("SEED_VENTAS_PASSWORD")
+                if not ventas_password:
+                    print("No se creó el usuario de ventas de ejemplo: falta SEED_VENTAS_PASSWORD en el entorno local.")
+                else:
+                    db.add(User(
+                        email="andrehoundsome019@gmail.com",
+                        password_hash=get_password_hash(ventas_password),
+                        role="vendedor_ventas",
+                        vendedor_id=None,
+                        is_active=True,
+                    ))
             await db.commit()
-            print("Usuario de ejemplo (vendedor ventas): andrehoundsome019@gmail.com / Prueba123!.")
 
-        print("Seed completado. Único admin: norbertomoro4@gmail.com / admin123")
-        print("Vendedores (diseñadores): correo del vendedor / vendedor123")
+        print("Seed completado. Las contraseñas de usuarios existentes no se modificaron.")
 
 
 if __name__ == "__main__":

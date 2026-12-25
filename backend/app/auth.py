@@ -114,6 +114,9 @@ async def get_current_user(
 ) -> Optional[User]:
     if not token:
         return None
+    from app.token_revoke import is_token_revoked
+    if await is_token_revoked(db, token):
+        return None
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
         if payload.get("type") in ("mfa_pending", "device"):

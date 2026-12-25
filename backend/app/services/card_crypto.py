@@ -4,7 +4,7 @@ from typing import Optional
 
 from cryptography.fernet import Fernet
 
-from app.config import get_settings
+from app.config import DEFAULT_SECRET_KEY, get_settings
 
 
 def _fernet() -> Fernet:
@@ -13,7 +13,10 @@ def _fernet() -> Fernet:
     Importante: solo para ofuscar/encriptar en DB; nunca devolvemos tarjeta completa por API.
     """
     settings = get_settings()
-    raw = (settings.secret_key or "").encode("utf-8")
+    secret = (settings.secret_key or "").strip()
+    if not secret or secret == DEFAULT_SECRET_KEY:
+        raise RuntimeError("El cifrado de tarjetas no puede usar la SECRET_KEY por defecto.")
+    raw = secret.encode("utf-8")
     digest = hashlib.sha256(raw).digest()
     key = base64.urlsafe_b64encode(digest)  # 32 bytes -> base64 urlsafe
     return Fernet(key)

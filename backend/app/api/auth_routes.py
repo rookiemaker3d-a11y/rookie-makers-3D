@@ -2,7 +2,10 @@ from datetime import date, datetime, timezone, timedelta
 import hashlib
 import secrets
 import time
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
@@ -24,6 +27,9 @@ from app.schemas import (
 )
 from app.audit import log_audit
 from app.config import get_settings
+from app.token_revoke import is_token_revoked, revoke_token
+
+_logout_bearer = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -97,7 +103,8 @@ async def login(data: LoginRequest, request: Request, db: AsyncSession = Depends
     clear_failed_logins(email)
     await log_audit(db, "login_success", user_id=user.id, ip=ip, details={"email": email})
     # Este navegador ya pasó la verificación: no volver a pedirla al recargar o cerrar.
-    if device_token_user_id(data.device_token or "") == user.id:
+    device = data.device_token or ""
+    if device and not await is_token_revoked(db, device) and device_token_user_id(device) == user.id:
         return await _session_for(user, db)
     return await _phone_step(user, db)
 
@@ -197,6 +204,24 @@ async def _after_phone(user: User, db: AsyncSession):
             "email_sent": True,
         }
     return await _session_for(user, db)
+
+
+@router.post("/logout")
+async def logout(
+    body: dict | None = None,
+    token: Optional[str] = Depends(_logout_bearer),
+    db: AsyncSession = Depends(get_db),
+):
+    """Invalida el token de esta sesión y, si viene, el token de dispositivo."""
+    if token:
+        await revoke_token(db, token)
+    device = ""
+    if isinstance(body, dict):
+        device = str(body.get("device_token") or "")
+    if device:
+        await revoke_token(db, device)
+    await db.commit()
+    return {"ok": True}
 
 
 @router.get("/me", response_model=UserResponse)
