@@ -22,9 +22,9 @@ router = APIRouter(prefix="/inventario-filamento", tags=["inventario-filamento"]
 SHARED_VENDEDOR_IDS = [1, 3]
 
 
-@router.get("/public", response_model=list[InventarioFilamentoResponse])
+@router.get("/public")
 async def list_filamentos_public(db: AsyncSession = Depends(get_db)):
-    """Listado público para la página web: solo filamentos del grupo compartido (Norberto+Daniel), sin auth."""
+    """Listado público: nombre, tipo, color y foto. Sin ids internos ni gramos."""
     q = (
         select(InventarioFilamento)
         .where(InventarioFilamento.activo == True, InventarioFilamento.vendedor_id.in_(SHARED_VENDEDOR_IDS))
@@ -33,18 +33,13 @@ async def list_filamentos_public(db: AsyncSession = Depends(get_db)):
     result = await db.execute(q)
     items = result.scalars().all()
     return [
-        InventarioFilamentoResponse(
-            id=i.id,
-            vendedor_id=i.vendedor_id,
-            nombre=i.nombre,
-            tipo=i.tipo or "PLA",
-            color_hex=i.color_hex,
-            color_nombre=i.color_nombre,
-            cantidad_gramos=i.cantidad_gramos or 0,
-            foto_url=i.foto_url,
-            activo=i.activo,
-            created_at=i.created_at.isoformat() if i.created_at else None,
-        )
+        {
+            "nombre": i.nombre,
+            "tipo": i.tipo or "PLA",
+            "color_hex": i.color_hex,
+            "color_nombre": i.color_nombre,
+            "foto_url": i.foto_url,
+        }
         for i in items
     ]
 

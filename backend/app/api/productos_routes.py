@@ -54,6 +54,8 @@ async def list_productos(
                     Producto.vendedor == user.email,
                 )
             )
+    else:
+        return []
     result = await db.execute(q)
     return result.scalars().all()
 

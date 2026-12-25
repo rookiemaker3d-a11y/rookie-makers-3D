@@ -40,13 +40,32 @@ async def _guardar(db: AsyncSession, key: str, value) -> None:
     await db.commit()
 
 
+LECTURA = {
+    "administrador": set(CAMPOS),
+    # El diseñador ve tablero y resultados, que se calculan con ventas y gastos, pero no la configuración completa.
+    "vendedor": {"config", "products", "assets", "sales", "expenses", "directEntries"},
+    "vendedor_ventas": {"config", "sales", "expenses", "directEntries"},
+}
+
+
 def _rol(user: User) -> str:
-    return user.role if user.role in PERMISOS else "vendedor"
+    return user.role if user.role in PERMISOS else ""
+
+
+def _estado_para(rol: str, state):
+    if not isinstance(state, dict):
+        return state
+    if rol == "administrador":
+        return state
+    permitidos = LECTURA.get(rol) or set()
+    return {campo: state.get(campo) for campo in CAMPOS if campo in permitidos and campo in state}
 
 
 @router.get("")
 async def get_rookbooks(db: AsyncSession = Depends(get_db), user: User = Depends(require_user)):
     rol = _rol(user)
+    if not rol:
+        raise HTTPException(status_code=403, detail="Este perfil no puede abrir RookBooks")
     state = await _leer(db, KEY_STATE, None)
     archives = await _leer(db, KEY_ARCH, [])
     if not isinstance(archives, list):
@@ -55,14 +74,16 @@ async def get_rookbooks(db: AsyncSession = Depends(get_db), user: User = Depends
         "role": rol,
         "tabs": PESTANAS[rol],
         "puede_escribir": sorted(PERMISOS[rol]),
-        "state": state,
-        "archives": archives,
+        "state": _estado_para(rol, state),
+        "archives": archives if rol == "administrador" else [],
     }
 
 
 @router.put("")
 async def put_rookbooks(body: dict, db: AsyncSession = Depends(get_db), user: User = Depends(require_user)):
     rol = _rol(user)
+    if not rol:
+        raise HTTPException(status_code=403, detail="Este perfil no puede abrir RookBooks")
     entrante = body.get("state") if isinstance(body, dict) else None
     if not isinstance(entrante, dict):
         raise HTTPException(status_code=400, detail="Falta el libro de RookBooks")
@@ -78,12 +99,14 @@ async def put_rookbooks(body: dict, db: AsyncSession = Depends(get_db), user: Us
     if "version" in entrante and rol == "administrador":
         nuevo["version"] = entrante["version"]
     await _guardar(db, KEY_STATE, nuevo)
-    return {"ok": True, "state": nuevo}
+    return {"ok": True, "state": _estado_para(rol, nuevo)}
 
 
 @router.put("/archivos")
 async def put_archivos(body: dict, db: AsyncSession = Depends(get_db), user: User = Depends(require_user)):
     rol = _rol(user)
+    if not rol:
+        raise HTTPException(status_code=403, detail="Este perfil no puede abrir RookBooks")
     fila = body.get("archive") if isinstance(body, dict) else None
     if not isinstance(fila, dict) or not fila.get("key"):
         raise HTTPException(status_code=400, detail="Falta el cierre")

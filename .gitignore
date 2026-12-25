@@ -39,3 +39,8 @@ frontend/deploy-dist/
 
 # Datos locales de la app de cajas para vender (perfiles, pagos, PIN del dueño)
 cajas-venta/data/
+cajas-venta/config-transferencia.json
+
+# Base local y URL de Postgres: no versionar. La credencial antigua sigue en el historial y hay que rotarla.
+backend/rookie_erp.db
+backend/database_url.txt

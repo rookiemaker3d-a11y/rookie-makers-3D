@@ -101,7 +101,7 @@ def main():
     os.chdir(ROOT)
     print("RookBooks Escritorio en http://127.0.0.1:%s" % PORT)
     print("ERP por WiFi/LAN: %s" % ERP)
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
 
 
 if __name__ == "__main__":

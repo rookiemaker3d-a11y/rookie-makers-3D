@@ -25,7 +25,7 @@ class User(Base):
     disenador_tipo = Column(String(32), nullable=True)  # rookie | emanuel | disenador_3d | None
     subscription_reminder_sent_at = Column(DateTime(timezone=True), nullable=True)
     recibir_alertas_suscripcion = Column(Boolean, default=True)
-    mfa_secret = Column(String(64), nullable=True)  # TOTP secret (base32)
+    mfa_secret = Column(Text, nullable=True)  # TOTP cifrado en reposo; un valor antiguo en claro se sigue leyendo
     mfa_enabled = Column(Boolean, default=False)
     email_verified_at = Column(DateTime(timezone=True), nullable=True)
     email_code_hash = Column(String(128), nullable=True)
@@ -56,6 +56,7 @@ class Cliente(Base):
     correo = Column(String(255), nullable=False)
     telefono = Column(String(50))
     direccion = Column(Text)
+    created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
 
 
 class Servicio(Base):

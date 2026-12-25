@@ -74,7 +74,8 @@ class LoginRateLimitMiddleware(BaseHTTPMiddleware):
     """Rate limit para /api/auth/login por IP."""
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        if request.url.path != "/api/auth/login" or request.method != "POST":
+        limited_paths = {"/api/auth/login", "/api/auth/mfa/verify-login"}
+        if request.url.path not in limited_paths or request.method != "POST":
             return await call_next(request)
         client_host = request.client.host if request.client else "unknown"
         if is_login_rate_limited(client_host):

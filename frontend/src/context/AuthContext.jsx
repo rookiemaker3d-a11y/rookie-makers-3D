@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect } from 'react'
 
 const AuthContext = createContext(null)
 
@@ -66,6 +66,12 @@ const API_BASE = import.meta.env.VITE_API_URL || ''
     localStorage.setItem('token', data.access_token)
     localStorage.setItem('user', JSON.stringify(data.user))
     if (data.device_token) localStorage.setItem('device_token', data.device_token)
+    try {
+      await fetch(`${API_BASE}/api/auth/cookie`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${data.access_token}` },
+      })
+    } catch (_) {}
     setUser(u)
     return u
   }, [])
@@ -95,6 +101,12 @@ const API_BASE = import.meta.env.VITE_API_URL || ''
     localStorage.setItem('token', data.access_token)
     localStorage.setItem('user', JSON.stringify(data.user))
     if (data.device_token) localStorage.setItem('device_token', data.device_token)
+    try {
+      await fetch(`${API_BASE}/api/auth/cookie`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${data.access_token}` },
+      })
+    } catch (_) {}
     setUser(u)
     return u
   }, [])
@@ -146,6 +158,15 @@ const API_BASE = import.meta.env.VITE_API_URL || ''
   const apiUpload = useCallback((path, formData) => {
     return api(path, { method: 'POST', body: formData })
   }, [api])
+
+  useEffect(() => {
+    const token = localStorage.getItem('token')
+    if (!token) return
+    fetch(`${API_BASE}/api/auth/cookie`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    }).catch(() => {})
+  }, [])
 
   const refreshUser = useCallback(async () => {
     if (!user?.token) return

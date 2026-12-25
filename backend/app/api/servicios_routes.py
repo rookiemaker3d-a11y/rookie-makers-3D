@@ -217,10 +217,14 @@ async def list_cotizaciones_servicio(
     vendedor=Depends(get_vendedor_from_user),
 ):
     q = select(CotizacionServicio).order_by(CotizacionServicio.id.desc())
-    if user.role == "vendedor" and vendedor:
+    if user.role == "administrador":
+        pass
+    elif user.role == "vendedor" and vendedor:
         q = q.where(CotizacionServicio.vendedor == vendedor.nombre)
     elif user.role == "vendedor_ventas":
         q = q.where(CotizacionServicio.vendedor == user.email)
+    else:
+        return []
     result = await db.execute(q)
     return [_to_dict(c) for c in result.scalars().all()]
 

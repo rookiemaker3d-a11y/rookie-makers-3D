@@ -3,6 +3,7 @@ from fastapi.responses import Response
 
 from app.auth import require_user
 from app.services.image_to_stl import image_to_stl
+from app.uploads import read_upload_limited
 
 router = APIRouter(prefix="/stl", tags=["stl"])
 
@@ -18,7 +19,7 @@ async def stl_from_image(
     """Sube una imagen (PNG/JPG) y devuelve un STL generado por extrusión del contorno."""
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="Debes subir una imagen (PNG, JPG, etc.)")
-    content = await file.read()
+    content = await read_upload_limited(file)
     invert_bool = str(invert).lower() in ("1", "true", "yes")
     try:
         stl_content = image_to_stl(

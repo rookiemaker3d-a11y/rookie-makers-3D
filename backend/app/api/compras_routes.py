@@ -18,6 +18,8 @@ from app.database import get_db
 from app.models import OrdenCompra
 from app.schemas import OrdenCompraCreate, OrdenCompraResponse
 from app.email_service import send_email
+from app.login_guard import COMPRAS_LIMIT, COMPRAS_WINDOW, hit, too_many
+from fastapi import HTTPException
 
 router = APIRouter(prefix="/compras", tags=["compras"])
 
@@ -104,7 +106,10 @@ async def crear_orden_compra(
     """Crea una orden de compra desde la landing. PÚBLICO (sin auth).
     Guarda en BD + manda email a norbertomoro4@gmail.com y rookiemaker3d@gmail.com.
     """
-    ip = request.client.host if request.client else None
+    ip = request.client.host if request.client else "unknown"
+    if await too_many(db, "compras", ip, COMPRAS_LIMIT, COMPRAS_WINDOW):
+        raise HTTPException(status_code=429, detail="Demasiadas solicitudes. Intente más tarde.")
+    await hit(db, "compras", ip, COMPRAS_WINDOW)
     orden = OrdenCompra(
         producto_id=body.producto_id,
         producto_catalogo_id=body.producto_catalogo_id,

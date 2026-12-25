@@ -52,10 +52,36 @@ function sendFile(req, res, filePath) {
   })
 }
 
+function cookieToken(req) {
+  const raw = req.headers.cookie || ''
+  const match = raw.match(/(?:^|;\s*)rookie_session=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+async function sesionDePersonal(req) {
+  const header = req.headers.authorization || ''
+  const bearer = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
+  const token = bearer || cookieToken(req)
+  if (!token) return false
+  try {
+    const res = await fetch('http://127.0.0.1:8001/api/auth/me', {
+      headers: { Authorization: 'Bearer ' + token },
+    })
+    return res.ok
+  } catch (_) {
+    return false
+  }
+}
+
 function attach(server) {
-  server.middlewares.use((req, res, next) => {
+  server.middlewares.use(async (req, res, next) => {
     const url = req.url || ''
     if (!url.startsWith('/cajas-funko/')) return next()
+    if (!(await sesionDePersonal(req))) {
+      res.statusCode = 401
+      res.end('No autenticado')
+      return
+    }
     const filePath = resolveCajasFile(url)
     if (!filePath) {
       res.statusCode = 400

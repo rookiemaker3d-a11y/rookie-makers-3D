@@ -4,7 +4,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.auth import require_user
+from app.auth import require_user, get_vendedor_from_user
+from app.api.cotizaciones_routes import _can_access_cotizacion
 from app.models import MaterialFilamento, InventarioFilamento, CotizacionEnEspera
 
 router = APIRouter(prefix="/asistente", tags=["asistente"])
@@ -49,6 +50,7 @@ async def buscar(
     q: str = Query("", min_length=1),
     db: AsyncSession = Depends(get_db),
     user=Depends(require_user),
+    vendedor=Depends(get_vendedor_from_user),
 ):
     """Busca cotizaciones recientes por folio o descripción (filtrado en memoria, portable)."""
     needle = q.strip().lower()
@@ -57,6 +59,8 @@ async def buscar(
     rows = r.scalars().all()
     out = []
     for c in rows:
+        if not _can_access_cotizacion(user, vendedor, c):
+            continue
         det = c.detalles or {}
         folio = str(det.get("folio") or "")
         desc = c.descripcion or ""

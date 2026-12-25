@@ -49,8 +49,8 @@ if "postgresql" in _db_url:
 
     if force_ssl or not is_local_pg:
         _ssl_ctx = ssl.create_default_context()
-        _ssl_ctx.check_hostname = False
-        _ssl_ctx.verify_mode = ssl.CERT_NONE
+        _ssl_ctx.check_hostname = True
+        _ssl_ctx.verify_mode = ssl.CERT_REQUIRED
         _connect_args["ssl"] = _ssl_ctx
 
 engine = create_async_engine(_db_url, echo=False, connect_args=_connect_args)
@@ -379,6 +379,29 @@ def _migrate_add_venta_pago(sync_conn):
         pass
 
 
+def _migrate_mfa_secret_text(sync_conn):
+    """El secreto cifrado no cabe en VARCHAR(64). SQLite no recorta el texto ya guardado."""
+    if sync_conn.engine.dialect.name != "postgresql":
+        return
+    try:
+        sync_conn.execute(text("ALTER TABLE users ALTER COLUMN mfa_secret TYPE TEXT"))
+    except Exception:
+        pass
+
+
+def _migrate_cliente_creador(sync_conn):
+    dialect = sync_conn.engine.dialect.name
+    stmt = (
+        "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS created_by_user_id INTEGER"
+        if dialect == "postgresql"
+        else "ALTER TABLE clientes ADD COLUMN created_by_user_id INTEGER"
+    )
+    try:
+        sync_conn.execute(text(stmt))
+    except Exception:
+        pass
+
+
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -395,3 +418,5 @@ async def init_db():
         await conn.run_sync(_seed_default_planes_suscripcion)
         await conn.run_sync(_migrate_cotizaciones_servicios_reparacion)
         await conn.run_sync(_migrate_add_venta_pago)
+        await conn.run_sync(_migrate_mfa_secret_text)
+        await conn.run_sync(_migrate_cliente_creador)

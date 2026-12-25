@@ -235,11 +235,10 @@ async def upload_image(
     stored = f"{cat.slug}-{ts}-{safe}"
     out_path = os.path.join(root, stored)
 
-    content = await file.read()
+    from app.uploads import read_upload_limited
+    content = await read_upload_limited(file)
     if not content:
         raise HTTPException(status_code=400, detail="Archivo vacío")
-    if len(content) > 25 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Máx 25MB por archivo")
 
     with open(out_path, "wb") as f:
         f.write(content)

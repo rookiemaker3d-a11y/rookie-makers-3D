@@ -26,6 +26,10 @@ function resolveVentaFile(urlPath) {
   if (!rel || rel.endsWith('/')) rel = `${rel}index.html`
   if (rel.split(/[/\\]/).includes('..')) return null
   if (rel === 'data' || rel.startsWith('data/') || rel.startsWith('data\\')) return null
+  const nombre = rel.split(/[/\\]/).pop() || ''
+  const ext = nombre.includes('.') ? nombre.slice(nombre.lastIndexOf('.')).toLowerCase() : ''
+  const permitidos = new Set(['.html', '.js', '.css', '.png', '.jpg', '.jpeg', '.svg', '.webp', '.ico'])
+  if (!permitidos.has(ext)) return null
   const full = path.normalize(path.join(ventaDir, rel))
   const root = ventaDir.endsWith(path.sep) ? ventaDir : ventaDir + path.sep
   if (full !== ventaDir && !full.startsWith(root)) return null

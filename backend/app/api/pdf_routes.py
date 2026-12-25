@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.database import get_db
-from app.auth import require_user
+from app.auth import require_user, get_vendedor_from_user
 from app.models import Vendedor
 from app.schemas import GenerateQuotePDFRequest
 from app.services.pdf_service import build_quote_pdf
@@ -22,6 +22,7 @@ async def generate_quote_pdf(
     body: GenerateQuotePDFRequest,
     db: AsyncSession = Depends(get_db),
     user=Depends(require_user),
+    vendedor=Depends(get_vendedor_from_user),
 ):
     """Genera PDF de cotización o recibo y lo devuelve para descarga en el navegador."""
     items = [item.model_dump() for item in body.items]
@@ -30,14 +31,22 @@ async def generate_quote_pdf(
             it["detalles"] = {"tiempo_total": it.get("tiempo_total", 0)}
     vendedor_banco = ""
     vendedor_cuenta = ""
-    res = await db.execute(select(Vendedor).where(Vendedor.nombre == body.vendedor_nombre))
-    v = res.scalars().first()
+    vendedor_nombre = body.vendedor_nombre
+    if user.role == "administrador":
+        res = await db.execute(select(Vendedor).where(Vendedor.nombre == body.vendedor_nombre))
+        v = res.scalars().first()
+    elif vendedor is not None:
+        v = vendedor
+        vendedor_nombre = vendedor.nombre
+    else:
+        v = None
+        vendedor_nombre = user.email or user.nombre or ""
     if v:
         vendedor_banco = v.banco or ""
         vendedor_cuenta = v.cuenta or ""
     pdf_bytes = build_quote_pdf(
         items=items,
-        vendedor_nombre=body.vendedor_nombre,
+        vendedor_nombre=vendedor_nombre,
         vendedor_banco=vendedor_banco,
         vendedor_cuenta=vendedor_cuenta,
         tipo=body.tipo,

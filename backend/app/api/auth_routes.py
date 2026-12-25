@@ -4,7 +4,7 @@ import secrets
 import time
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
@@ -28,6 +28,19 @@ from app.schemas import (
 from app.audit import log_audit
 from app.config import get_settings
 from app.token_revoke import is_token_revoked, revoke_token
+from app.device_trust import device_is_trusted, forget_device, forget_user_devices, remember_device
+from app.login_guard import (
+    LOGIN_LIMIT,
+    LOGIN_WINDOW,
+    MFA_LIMIT,
+    MFA_WINDOW,
+    clear_failures,
+    hit,
+    locked,
+    record_failure,
+    too_many,
+)
+from app.mfa_crypto import open_mfa_secret, seal_mfa_secret
 
 _logout_bearer = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
@@ -49,22 +62,16 @@ def _clean_failed(email: str) -> None:
         _failed_logins.pop(email, None)
 
 
-def is_account_locked(email: str) -> bool:
-    _clean_failed(email)
-    attempts = _failed_logins.get(email, [])
-    return len(attempts) >= MAX_FAILED_ATTEMPTS
+async def is_account_locked(db: AsyncSession, email: str) -> bool:
+    return await locked(db, email)
 
 
-def record_failed_login(email: str) -> None:
-    now = time.monotonic()
-    if email not in _failed_logins:
-        _failed_logins[email] = []
-    _failed_logins[email].append(now)
-    _clean_failed(email)
+async def record_failed_login(db: AsyncSession, email: str) -> None:
+    await record_failure(db, email)
 
 
-def clear_failed_logins(email: str) -> None:
-    _failed_logins.pop(email, None)
+async def clear_failed_logins(db: AsyncSession, email: str) -> None:
+    await clear_failures(db, email)
 
 
 def _client_ip(request: Request) -> str:
@@ -79,11 +86,15 @@ def _client_ip(request: Request) -> str:
 async def login(data: LoginRequest, request: Request, db: AsyncSession = Depends(get_db)):
     email = (data.email or "").strip().lower()
     ip = _client_ip(request)
+    if await too_many(db, "login", ip, LOGIN_LIMIT, LOGIN_WINDOW):
+        raise HTTPException(status_code=429, detail="Demasiados intentos de login. Intente en 1 minuto.")
+    await hit(db, "login", ip, LOGIN_WINDOW)
+    await db.commit()
     if not email:
         await log_audit(db, "login_failed", ip=ip, details={"reason": "email_empty"})
         await db.commit()
         raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos")
-    if is_account_locked(email):
+    if await is_account_locked(db, email):
         await log_audit(db, "login_failed", ip=ip, details={"email": email, "reason": "account_locked"})
         await db.commit()
         raise HTTPException(
@@ -96,15 +107,20 @@ async def login(data: LoginRequest, request: Request, db: AsyncSession = Depends
     user = result.scalar_one_or_none()
     password = (data.password or "").strip()
     if not user or not verify_password(password, user.password_hash):
-        record_failed_login(email)
+        await record_failed_login(db, email)
         await log_audit(db, "login_failed", ip=ip, details={"email": email, "reason": "invalid_credentials"})
         await db.commit()
         raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos")
-    clear_failed_logins(email)
+    await clear_failed_logins(db, email)
     await log_audit(db, "login_success", user_id=user.id, ip=ip, details={"email": email})
-    # Este navegador ya pasó la verificación: no volver a pedirla al recargar o cerrar.
+    # El dispositivo solo omite MFA si sigue registrado y no se revocó al salir.
     device = data.device_token or ""
-    if device and not await is_token_revoked(db, device) and device_token_user_id(device) == user.id:
+    if (
+        device
+        and not await is_token_revoked(db, device)
+        and device_token_user_id(device) == user.id
+        and await device_is_trusted(db, device, user.id)
+    ):
         return await _session_for(user, db)
     return await _phone_step(user, db)
 
@@ -112,6 +128,7 @@ async def login(data: LoginRequest, request: Request, db: AsyncSession = Depends
 async def _session_for(user: User, db: AsyncSession):
     token = create_access_token(data={"sub": str(user.id)})
     device_token = create_device_token(user.id)
+    await remember_device(db, device_token, user.id)
     vendedor_nombre = None
     vendedor_correo = None
     vendedor_telefono = None
@@ -163,7 +180,7 @@ async def _phone_step(user: User, db: AsyncSession):
             "channel": "totp",
         }
     secret = _get_mfa_secret_for_user(user) or pyotp.random_base32()
-    user.mfa_secret = secret
+    user.mfa_secret = seal_mfa_secret(secret)
     user.mfa_enabled = False
     await db.commit()
     settings = get_settings()
@@ -208,6 +225,7 @@ async def _after_phone(user: User, db: AsyncSession):
 
 @router.post("/logout")
 async def logout(
+    response: Response,
     body: dict | None = None,
     token: Optional[str] = Depends(_logout_bearer),
     db: AsyncSession = Depends(get_db),
@@ -220,6 +238,38 @@ async def logout(
         device = str(body.get("device_token") or "")
     if device:
         await revoke_token(db, device)
+        await forget_device(db, device)
+    await db.commit()
+    response.delete_cookie("rookie_session", path="/")
+    return {"ok": True}
+
+
+@router.post("/cookie")
+async def abrir_cookie(
+    response: Response,
+    user: User = Depends(require_user),
+    token: Optional[str] = Depends(_logout_bearer),
+):
+    """Cookie HttpOnly para archivos del personal, como el editor de Cajas Funko."""
+    if token:
+        response.set_cookie(
+            "rookie_session",
+            token,
+            httponly=True,
+            samesite="lax",
+            path="/",
+            max_age=get_settings().access_token_expire_minutes * 60,
+        )
+    return {"ok": True, "user_id": user.id}
+
+
+@router.post("/dispositivos/olvidar")
+async def olvidar_dispositivos(
+    user: User = Depends(require_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Revoca los dispositivos recordados de esta cuenta. El siguiente login pide MFA otra vez."""
+    await forget_user_devices(db, user.id)
     await db.commit()
     return {"ok": True}
 
@@ -732,12 +782,14 @@ async def update_usuario_vendedor_ventas(
 async def desbloquear_cuenta(
     body: dict,
     _admin=Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
 ):
     """Solo administrador. Quita el bloqueo por intentos fallidos de un correo. Body: { \"email\": \"correo@ejemplo.com\" }."""
     email = (body.get("email") or "").strip().lower()
     if not email:
         raise HTTPException(status_code=400, detail="Falta el correo")
-    clear_failed_logins(email)
+    await clear_failed_logins(db, email)
+    await db.commit()
     return {"detail": f"Cuenta {email} desbloqueada. Ya puede intentar iniciar sesión."}
 
 
@@ -810,7 +862,7 @@ async def list_audit_log(
 
 # ----- MFA TOTP (informe ciberseguridad) -----
 def _get_mfa_secret_for_user(user: User) -> str | None:
-    return getattr(user, "mfa_secret", None) or (user.mfa_secret if hasattr(user, "mfa_secret") else None)
+    return open_mfa_secret(getattr(user, "mfa_secret", None))
 
 
 @router.post("/mfa/verify-login")
@@ -823,6 +875,11 @@ async def mfa_verify_login(
     import pyotp
     temp_token = body.get("temp_token") or body.get("tempToken")
     code = (body.get("code") or "").strip().replace(" ", "")
+    ip = _client_ip(request)
+    if await too_many(db, "mfa", ip, MFA_LIMIT, MFA_WINDOW):
+        raise HTTPException(status_code=429, detail="Demasiados intentos de verificación. Intente en 1 minuto.")
+    await hit(db, "mfa", ip, MFA_WINDOW)
+    await db.commit()
     if not temp_token or not code:
         raise HTTPException(status_code=400, detail="Faltan temp_token y código")
     pending = decode_mfa_pending_payload(temp_token)
@@ -841,6 +898,7 @@ async def mfa_verify_login(
         expected = getattr(user, "email_code_hash", None)
         got = hashlib.sha256(f"{settings.secret_key}:{code}".encode()).hexdigest()
         if not expected or not expires or expires < datetime.now(timezone.utc) or got != expected:
+            await record_failed_login(db, user.email)
             await log_audit(db, "login_failed", user_id=user.id, ip=_client_ip(request), details={"reason": "email_code_invalid"})
             await db.commit()
             raise HTTPException(status_code=401, detail="Código incorrecto o expirado")
@@ -855,12 +913,17 @@ async def mfa_verify_login(
         raise HTTPException(status_code=400, detail="MFA no configurado para esta cuenta")
     totp = pyotp.TOTP(secret)
     if not totp.verify(code, valid_window=1):
+        await record_failed_login(db, user.email)
         await log_audit(db, "login_failed", user_id=user.id, ip=_client_ip(request), details={"reason": "mfa_invalid_code"})
         await db.commit()
         raise HTTPException(status_code=401, detail="Código incorrecto o expirado")
     await log_audit(db, "login_success", user_id=user.id, ip=_client_ip(request), details={"email": user.email, "mfa": True})
+    if secret and not str(getattr(user, "mfa_secret", "") or "").startswith("enc:"):
+        user.mfa_secret = seal_mfa_secret(secret)
     if pending.get("channel") == "enroll":
         user.mfa_enabled = True
+        await db.commit()
+    elif secret:
         await db.commit()
     return await _after_phone(user, db)
 
@@ -876,7 +939,7 @@ async def mfa_setup(user: User = Depends(require_user), db: AsyncSession = Depen
     """Genera secreto TOTP y URI para escanear con app de autenticación. No activa MFA hasta confirmar."""
     import pyotp
     secret = pyotp.random_base32()
-    user.mfa_secret = secret
+    user.mfa_secret = seal_mfa_secret(secret)
     user.mfa_enabled = False  # se activa al confirmar con un código
     await db.commit()
     totp = pyotp.TOTP(secret)
@@ -900,6 +963,8 @@ async def mfa_confirm(body: dict, user: User = Depends(require_user), db: AsyncS
     if not totp.verify(code, valid_window=1):
         raise HTTPException(status_code=400, detail="Código incorrecto o expirado")
     user.mfa_enabled = True
+    if secret and not str(user.mfa_secret or "").startswith("enc:"):
+        user.mfa_secret = seal_mfa_secret(secret)
     await db.commit()
     return {"detail": "MFA activado correctamente"}
 

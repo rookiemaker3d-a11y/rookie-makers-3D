@@ -18,10 +18,14 @@ async def get_totals(
 ):
     """Admin ve todo; vendedor (diseñador) solo sus productos; vendedor_ventas solo los suyos (por email)."""
     q = select(Producto)
-    if user.role == "vendedor" and vendedor:
+    if user.role == "administrador":
+        pass
+    elif user.role == "vendedor" and vendedor:
         q = q.where(Producto.vendedor == vendedor.nombre)
     elif user.role == "vendedor_ventas":
         q = q.where(Producto.vendedor == user.email)
+    else:
+        return DashboardTotals(total_costo=0, total_venta=0, ganancia_neta=0, cantidad_productos=0)
     result = await db.execute(q)
     products = result.scalars().all()
     total_costo = 0.0

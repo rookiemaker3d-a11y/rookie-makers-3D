@@ -6,6 +6,7 @@ import hmac
 import json
 import secrets
 import threading
+import time
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -101,14 +102,71 @@ def public_design(data: dict, design: dict) -> dict:
     }
 
 
+SESION_HORAS = 12
+INTENTOS_MAX = 8
+INTENTOS_VENTANA = 60
+_intentos: dict[str, list[float]] = {}
+
+
+def _ahora() -> float:
+    return datetime.now(timezone.utc).timestamp()
+
+
+def sesion_nueva(tipo: str, perfil_id: str | None = None) -> dict:
+    ses = {"tipo": tipo, "expira": _ahora() + SESION_HORAS * 3600}
+    if perfil_id:
+        ses["perfil_id"] = perfil_id
+    return ses
+
+
 def find_session(data: dict, token: str) -> dict | None:
     if not token:
         return None
-    ses = data.get("sesiones", {}).get(token)
-    return ses if isinstance(ses, dict) else None
+    sesiones = data.get("sesiones") or {}
+    ses = sesiones.get(token)
+    if not isinstance(ses, dict):
+        return None
+    expira = ses.get("expira")
+    if expira is not None:
+        try:
+            if float(expira) < _ahora():
+                sesiones.pop(token, None)
+                return None
+        except (TypeError, ValueError):
+            sesiones.pop(token, None)
+            return None
+    return ses
+
+
+def limitado(ip: str) -> bool:
+    ahora = time.time()
+    marcas = [t for t in _intentos.get(ip, []) if ahora - t < INTENTOS_VENTANA]
+    _intentos[ip] = marcas
+    return len(marcas) >= INTENTOS_MAX
+
+
+def marcar_intento(ip: str) -> None:
+    _intentos.setdefault(ip, []).append(time.time())
 
 
 _LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+PUBLIC_EXT = {".html", ".js", ".css", ".png", ".jpg", ".jpeg", ".svg", ".webp", ".ico", ".woff", ".woff2"}
+
+
+def archivo_publico(path: str) -> bool:
+    if path in ("/", "/index.html"):
+        return True
+    if path.startswith("/data/") or path in ("/data", "/tienda.json"):
+        return False
+    nombre = path.rsplit("/", 1)[-1].lower()
+    if nombre in {"servidor.py", "config-transferencia.json", "readme.md"}:
+        return False
+    ext = ""
+    if "." in nombre:
+        ext = "." + nombre.rsplit(".", 1)[-1]
+    return ext in PUBLIC_EXT
 
 
 def request_from_this_pc(handler: SimpleHTTPRequestHandler) -> bool:
@@ -136,7 +194,7 @@ class Handler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path.startswith("/api/"):
             return self.handle_api("GET", parsed.path)
-        if parsed.path.startswith("/data/") or parsed.path in ("/data", "/tienda.json"):
+        if not archivo_publico(parsed.path):
             self.send_error(404)
             return
         if parsed.path in ("/", "/index.html"):
@@ -196,6 +254,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(500, {"error": "Error interno."})
 
     def route(self, method: str, path: str, body: dict, data: dict):
+        if method == "POST" and path == "/api/salir":
+            return self.salir(data)
         if method == "POST" and path == "/api/perfil/crear":
             return self.crear_perfil(body, data)
         if method == "POST" and path == "/api/perfil/entrar":
@@ -250,18 +310,28 @@ class Handler(SimpleHTTPRequestHandler):
         }
         data["perfiles"].append(perfil)
         token = secrets.token_hex(24)
-        data["sesiones"][token] = {"tipo": "cliente", "perfil_id": perfil["id"]}
+        data["sesiones"][token] = sesion_nueva("cliente", perfil["id"])
         return {"token": token, "nombre": perfil["nombre"]}, 200
 
     def entrar_perfil(self, body, data):
+        ip = self.client_address[0] if self.client_address else "unknown"
+        if limitado(ip):
+            return {"error": "Demasiados intentos. Espera un minuto."}, 429
+        marcar_intento(ip)
         correo = str(body.get("correo") or "").strip().lower()
         clave = str(body.get("clave") or "")
         perfil = next((p for p in data["perfiles"] if p["correo"] == correo), None)
         if not perfil or not hmac.compare_digest(perfil["clave_hash"], hash_secret(clave, perfil["salt"])):
             return {"error": "Correo o clave incorrectos."}, 401
         token = secrets.token_hex(24)
-        data["sesiones"][token] = {"tipo": "cliente", "perfil_id": perfil["id"]}
+        data["sesiones"][token] = sesion_nueva("cliente", perfil["id"])
         return {"token": token, "nombre": perfil["nombre"]}, 200
+
+    def salir(self, data):
+        token = self.bearer()
+        if token:
+            (data.get("sesiones") or {}).pop(token, None)
+        return {"ok": True}, 200
 
     def cliente(self, data):
         ses = find_session(data, self.bearer())
@@ -358,7 +428,7 @@ class Handler(SimpleHTTPRequestHandler):
         salt = secrets.token_hex(16)
         data["dueno"] = {"salt": salt, "pin_hash": hash_secret(pin, salt)}
         token = secrets.token_hex(24)
-        data["sesiones"][token] = {"tipo": "dueno"}
+        data["sesiones"][token] = sesion_nueva("dueno")
         return {"token": token}, 200
 
     def pin_cambiar(self, body, data):
@@ -381,17 +451,21 @@ class Handler(SimpleHTTPRequestHandler):
             if not (isinstance(ses, dict) and ses.get("tipo") == "dueno")
         }
         token = secrets.token_hex(24)
-        data["sesiones"][token] = {"tipo": "dueno"}
+        data["sesiones"][token] = sesion_nueva("dueno")
         return {"token": token}, 200
 
     def entrar_dueno(self, body, data):
+        ip = self.client_address[0] if self.client_address else "unknown"
+        if limitado(ip):
+            return {"error": "Demasiados intentos. Espera un minuto."}, 429
+        marcar_intento(ip)
         pin = str(body.get("pin") or "")
         salt = data["dueno"].get("salt") or ""
         pin_hash = data["dueno"].get("pin_hash") or ""
         if not pin_hash or not hmac.compare_digest(pin_hash, hash_secret(pin, salt)):
             return {"error": "PIN incorrecto."}, 401
         token = secrets.token_hex(24)
-        data["sesiones"][token] = {"tipo": "dueno"}
+        data["sesiones"][token] = sesion_nueva("dueno")
         return {"token": token}, 200
 
     def panel_dueno(self, data):

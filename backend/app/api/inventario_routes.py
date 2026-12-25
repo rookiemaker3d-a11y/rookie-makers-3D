@@ -27,8 +27,12 @@ async def list_inventario(
 ):
     """Admin ve todo; vendedor solo lo que él subió (vendedor_id = su id)."""
     q = select(InventarioItem).order_by(InventarioItem.id.desc())
-    if user.role == "vendedor" and vendedor:
+    if user.role == "administrador":
+        pass
+    elif user.role == "vendedor" and vendedor:
         q = q.where(InventarioItem.vendedor_id == vendedor.id)
+    else:
+        return []
     result = await db.execute(q)
     items = result.scalars().all()
     # UX: si está vacío y es admin, crear defaults útiles para cotización.
@@ -107,7 +111,7 @@ async def update_item(
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Ítem no encontrado")
-    if user.role == "vendedor" and (not vendedor or item.vendedor_id != vendedor.id):
+    if user.role != "administrador" and (user.role != "vendedor" or not vendedor or item.vendedor_id != vendedor.id):
         raise HTTPException(status_code=403, detail="Solo puedes editar tu propio inventario")
     data = body.model_dump(exclude_unset=True)
     for k, v in data.items():
@@ -140,7 +144,7 @@ async def delete_item(
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Ítem no encontrado")
-    if user.role == "vendedor" and (not vendedor or item.vendedor_id != vendedor.id):
+    if user.role != "administrador" and (user.role != "vendedor" or not vendedor or item.vendedor_id != vendedor.id):
         raise HTTPException(status_code=403, detail="Solo puedes eliminar tu propio inventario")
     await db.delete(item)
     await db.commit()

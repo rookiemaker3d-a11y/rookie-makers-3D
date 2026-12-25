@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./rookie_erp.db"
     secret_key: str = DEFAULT_SECRET_KEY
     algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60 * 24 * 7  # 7 días: recargar o cerrar la página no pide la verificación otra vez
+    access_token_expire_minutes: int = 60 * 12  # 12 horas: alcanza una jornada y el logout lo revoca antes
     use_https: bool = False  # Si True, se añade header Strict-Transport-Security (HSTS)
     # CORS: en producción poner ej. https://tu-app.vercel.app (varios separados por coma)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"

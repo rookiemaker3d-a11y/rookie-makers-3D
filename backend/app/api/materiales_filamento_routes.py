@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.database import get_db
-from app.auth import require_user
+from app.auth import require_user, require_admin
 from app.models import MaterialFilamento
 from app.schemas import MaterialFilamentoResponse, MaterialFilamentoUpdate
 
@@ -52,9 +52,9 @@ async def update_material(
     material_id: int,
     body: MaterialFilamentoUpdate,
     db: AsyncSession = Depends(get_db),
-    _user=Depends(require_user),
+    _admin=Depends(require_admin),
 ):
-    """Actualiza costo por kg (y opcionalmente nombre/activo) de un material."""
+    """Actualiza costo por kg (y opcionalmente nombre/activo) de un material. Solo administrador."""
     result = await db.execute(select(MaterialFilamento).where(MaterialFilamento.id == material_id))
     m = result.scalar_one_or_none()
     if not m:

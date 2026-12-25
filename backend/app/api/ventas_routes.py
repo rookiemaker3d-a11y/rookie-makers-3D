@@ -23,10 +23,14 @@ async def list_ventas(
     from app.api.cotizaciones_routes import asegurar_ordenes_en_ventas
     await asegurar_ordenes_en_ventas(db)
     q = select(Venta).order_by(Venta.id.desc())
-    if user.role == "vendedor" and vendedor:
+    if user.role == "administrador":
+        pass
+    elif user.role == "vendedor" and vendedor:
         q = q.where(Venta.vendedor == vendedor.nombre)
     elif user.role == "vendedor_ventas":
         q = q.where(Venta.vendedor == user.email)
+    else:
+        return []
     if desde:
         q = q.where(Venta.fecha >= desde)
     if hasta:
@@ -77,9 +81,10 @@ async def update_venta(
     if not v:
         raise HTTPException(status_code=404, detail="Venta no encontrada")
     if user.role != "administrador":
-        if user.role == "vendedor" and vendedor and v.vendedor != vendedor.nombre:
-            raise HTTPException(status_code=403, detail="No puedes editar esta venta")
-        if user.role == "vendedor_ventas" and v.vendedor != user.email:
+        propio = (user.role == "vendedor" and vendedor and v.vendedor == vendedor.nombre) or (
+            user.role == "vendedor_ventas" and v.vendedor == user.email
+        )
+        if not propio:
             raise HTTPException(status_code=403, detail="No puedes editar esta venta")
     if body.cliente_id is not None:
         v.cliente_id = body.cliente_id
@@ -121,9 +126,10 @@ async def delete_venta(
     if not v:
         raise HTTPException(status_code=404, detail="Venta no encontrada")
     if user.role != "administrador":
-        if user.role == "vendedor" and vendedor and v.vendedor != vendedor.nombre:
-            raise HTTPException(status_code=403, detail="No puedes eliminar esta venta")
-        if user.role == "vendedor_ventas" and v.vendedor != user.email:
+        propio = (user.role == "vendedor" and vendedor and v.vendedor == vendedor.nombre) or (
+            user.role == "vendedor_ventas" and v.vendedor == user.email
+        )
+        if not propio:
             raise HTTPException(status_code=403, detail="No puedes eliminar esta venta")
     await db.delete(v)
     await db.commit()
@@ -149,10 +155,14 @@ async def resumen_por_mes(
         .group_by(func.strftime("%Y-%m", Venta.fecha))
         .order_by(func.strftime("%Y-%m", Venta.fecha).desc())
     )
-    if user.role == "vendedor" and vendedor:
+    if user.role == "administrador":
+        pass
+    elif user.role == "vendedor" and vendedor:
         q = q.where(Venta.vendedor == vendedor.nombre)
     elif user.role == "vendedor_ventas":
         q = q.where(Venta.vendedor == user.email)
+    else:
+        return []
     if desde:
         q = q.where(Venta.fecha >= desde)
     if hasta:

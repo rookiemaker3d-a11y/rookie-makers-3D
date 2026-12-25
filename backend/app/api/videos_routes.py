@@ -6,6 +6,15 @@ from pydantic import BaseModel
 from app.database import get_db
 from app.auth import require_user, require_admin, get_vendedor_from_user
 from app.models import VideoPromocional
+from urllib.parse import urlparse
+
+
+def _url_http(url: str) -> str:
+    value = (url or "").strip()
+    parsed = urlparse(value)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise HTTPException(status_code=400, detail="La URL del video debe empezar por http o https")
+    return value
 
 router = APIRouter(prefix="/videos-promocionales", tags=["videos"])
 
@@ -33,7 +42,13 @@ async def list_public(db: AsyncSession = Depends(get_db)):
         .where(or_(VideoPromocional.estado == "aprobado", VideoPromocional.estado == None))
         .order_by(VideoPromocional.orden, VideoPromocional.id)
     )
-    return [{"id": v.id, "titulo": v.titulo, "url": v.url, "red": v.red or ""} for v in r.scalars().all()]
+    out = []
+    for v in r.scalars().all():
+        parsed = urlparse((v.url or "").strip())
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            continue
+        out.append({"id": v.id, "titulo": v.titulo, "url": v.url, "red": v.red or ""})
+    return out
 
 
 @router.get("")
@@ -56,11 +71,12 @@ async def create(
     vendedor=Depends(get_vendedor_from_user),
 ):
     """Admin: crea directo como aprobado. Vendedor: crea como solicitud (solicitante = su nombre)."""
+    url = _url_http(body.url)
     if user.role == "administrador":
-        v = VideoPromocional(titulo=body.titulo, url=body.url, red=body.red or "", estado="aprobado")
+        v = VideoPromocional(titulo=body.titulo, url=url, red=body.red or "", estado="aprobado")
     else:
         nombre = vendedor.nombre if vendedor else user.email or ""
-        v = VideoPromocional(titulo=body.titulo, url=body.url, red=body.red or "", estado="solicitud", solicitante=nombre)
+        v = VideoPromocional(titulo=body.titulo, url=url, red=body.red or "", estado="solicitud", solicitante=nombre)
     db.add(v)
     await db.flush()
     await db.refresh(v)
@@ -82,7 +98,7 @@ async def update(
     if body.titulo is not None:
         v.titulo = body.titulo
     if body.url is not None:
-        v.url = body.url
+        v.url = _url_http(body.url)
     if body.red is not None:
         v.red = body.red
     if body.orden is not None:

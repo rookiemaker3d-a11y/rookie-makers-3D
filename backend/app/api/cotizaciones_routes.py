@@ -11,6 +11,7 @@ from app.schemas import CotizacionEnEsperaCreate, CotizacionEnEsperaResponse
 from app.config import get_settings
 from app.email_service import send_cotizacion_lista_notification
 from app.services.alarmas_proceso import asegurar_etapa, marcar_cambio_etapa
+from app.uploads import read_upload_limited
 from pydantic import BaseModel
 
 
@@ -48,10 +49,14 @@ async def list_cotizaciones(
 ):
     """Admin ve todas; vendedor (diseñador) solo las suyas; vendedor_ventas solo las suyas (por email)."""
     q = select(CotizacionEnEspera).order_by(CotizacionEnEspera.id.desc())
-    if user.role == "vendedor" and vendedor:
+    if user.role == "administrador":
+        pass
+    elif user.role == "vendedor" and vendedor:
         q = q.where(CotizacionEnEspera.vendedor == vendedor.nombre)
     elif user.role == "vendedor_ventas":
         q = q.where(CotizacionEnEspera.vendedor == user.email)
+    else:
+        return []
     result = await db.execute(q)
     items = result.scalars().all()
     # Quiénes tienen archivo adjunto
@@ -104,7 +109,7 @@ async def upload_archivo(
         raise HTTPException(status_code=404, detail="Cotización no encontrada")
     if not _can_access_cotizacion(user, vendedor, c):
         raise HTTPException(status_code=403, detail="No tienes acceso a esta cotización")
-    content = await file.read()
+    content = await read_upload_limited(file)
     nombre_original = (file.filename or "archivo").strip() or "archivo"
     content_type = (file.content_type or "application/octet-stream").strip() or "application/octet-stream"
     await db.execute(delete(ArchivoCotizacion).where(ArchivoCotizacion.cotizacion_id == cotizacion_id))
@@ -333,7 +338,8 @@ def _sumar_estados(lineas) -> dict | None:
 async def autorizar_venta(
     body: AutorizarVentaRequest,
     db: AsyncSession = Depends(get_db),
-    _user=Depends(require_user),
+    user=Depends(require_user),
+    vendedor=Depends(get_vendedor_from_user),
 ):
     """Mueve las cotizaciones seleccionadas a productos (autorizar venta).
     Descuenta automáticamente materiales extra e InventarioFilamento.
@@ -344,6 +350,8 @@ async def autorizar_venta(
     for cid in ids:
         result = await db.execute(select(CotizacionEnEspera).where(CotizacionEnEspera.id == cid))
         c = result.scalar_one_or_none()
+        if c and not _can_access_cotizacion(user, vendedor, c):
+            raise HTTPException(status_code=403, detail="No tienes acceso a esta cotización")
         if c:
             d = dict(c.detalles or {})
             if d.get("venta_id"):
@@ -574,7 +582,8 @@ async def update_cotizacion(
     cotizacion_id: int,
     body: CotizacionUpdate,
     db: AsyncSession = Depends(get_db),
-    _user=Depends(require_user),
+    user=Depends(require_user),
+    vendedor=Depends(get_vendedor_from_user),
 ):
     """Actualiza detalles (estado del pipeline, estado_cotizacion_vendedor, etc.), fecha o costos."""
     result = await db.execute(select(CotizacionEnEspera).where(CotizacionEnEspera.id == cotizacion_id))
@@ -582,6 +591,8 @@ async def update_cotizacion(
     if not c:
         from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Cotización no encontrada")
+    if not _can_access_cotizacion(user, vendedor, c):
+        raise HTTPException(status_code=403, detail="No tienes acceso a esta cotización")
     if body.detalles is not None:
         anterior = dict(c.detalles or {})
         c.detalles = marcar_cambio_etapa(anterior, {**anterior, **body.detalles})
@@ -651,13 +662,16 @@ async def marcar_cotizaciones_vistas(
 async def delete_cotizacion(
     cotizacion_id: int,
     db: AsyncSession = Depends(get_db),
-    _user=Depends(require_user),
+    user=Depends(require_user),
+    vendedor=Depends(get_vendedor_from_user),
 ):
     result = await db.execute(select(CotizacionEnEspera).where(CotizacionEnEspera.id == cotizacion_id))
     c = result.scalar_one_or_none()
     if not c:
         from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Cotización no encontrada")
+    if not _can_access_cotizacion(user, vendedor, c):
+        raise HTTPException(status_code=403, detail="No tienes acceso a esta cotización")
     await db.delete(c)
     await db.commit()
     return {"ok": True}

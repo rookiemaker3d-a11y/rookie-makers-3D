@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware
 import os
 
 from app.config import get_settings
@@ -69,6 +71,21 @@ app.add_middleware(
 app.add_middleware(LoginRateLimitMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
+
+class DocsLocalesMiddleware(BaseHTTPMiddleware):
+    """La documentación OpenAPI solo se sirve en esta PC."""
+
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path
+        if path in ("/docs", "/redoc", "/openapi.json") or path.startswith("/docs/"):
+            host = request.client.host if request.client else ""
+            if host not in ("127.0.0.1", "::1", "localhost"):
+                return JSONResponse({"detail": "No encontrado"}, status_code=404)
+        return await call_next(request)
+
+
+app.add_middleware(DocsLocalesMiddleware)
+
 app.include_router(auth_router, prefix="/api")
 app.include_router(calculator_router, prefix="/api")
 app.include_router(dashboard_router, prefix="/api")
@@ -103,8 +120,12 @@ app.mount("/web-assets", StaticFiles(directory=_assets_dir), name="web-assets")
 
 
 @app.get("/")
-def root():
-    return {"app": settings.app_name, "docs": "/docs"}
+def root(request: Request):
+    host = request.client.host if request.client else ""
+    payload = {"app": settings.app_name}
+    if host in ("127.0.0.1", "::1", "localhost"):
+        payload["docs"] = "/docs"
+    return payload
 
 
 @app.get("/api/health")

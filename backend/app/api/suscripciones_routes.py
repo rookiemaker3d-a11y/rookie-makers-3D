@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+import hashlib
+import hmac
 import httpx
 
 from app.database import get_db
@@ -16,6 +19,37 @@ router = APIRouter(prefix="/suscripciones", tags=["suscripciones"])
 
 def _now_utc() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _firma_mercadopago_valida(request: Request, raw: bytes, secret: str) -> bool:
+    """Valida x-signature solo cuando MP_WEBHOOK_SECRET ya está configurado."""
+    import json as _json
+    signature = request.headers.get("x-signature") or ""
+    request_id = request.headers.get("x-request-id") or ""
+    parts = {}
+    for item in signature.split(","):
+        if "=" in item:
+            key, value = item.split("=", 1)
+            parts[key.strip()] = value.strip()
+    ts = parts.get("ts") or ""
+    received = parts.get("v1") or ""
+    if not ts or not received:
+        return False
+    data_id = request.query_params.get("data.id") or request.query_params.get("id") or ""
+    if not data_id:
+        try:
+            payload = _json.loads(raw.decode("utf-8") or "{}")
+        except Exception:
+            payload = {}
+        if isinstance(payload, dict):
+            data = payload.get("data") or {}
+            if isinstance(data, dict) and data.get("id"):
+                data_id = str(data.get("id"))
+            elif payload.get("id"):
+                data_id = str(payload.get("id"))
+    manifest = f"id:{data_id};request-id:{request_id};ts:{ts};"
+    expected = hmac.new(secret.encode("utf-8"), manifest.encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, received)
 
 
 def _add_days(dt: datetime, days: int) -> datetime:
@@ -280,8 +314,13 @@ async def mp_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     if not token:
         raise HTTPException(status_code=400, detail="MP_ACCESS_TOKEN no configurado")
 
+    raw = await request.body()
+    secret = (settings.mp_webhook_secret or "").strip()
+    if secret and not _firma_mercadopago_valida(request, raw, secret):
+        raise HTTPException(status_code=403, detail="Firma de webhook inválida")
+
     try:
-        payload = await request.json()
+        payload = json.loads(raw.decode("utf-8") or "{}")
     except Exception:
         payload = {}
 

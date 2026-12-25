@@ -123,7 +123,10 @@
     location.href = window.CajasVenta.href("editor.html?diseno=" + encodeURIComponent(data.id));
   });
 
-  document.getElementById("salirBtn").addEventListener("click", function () {
+  document.getElementById("salirBtn").addEventListener("click", async function () {
+    try {
+      await api("/api/salir", { method: "POST", body: "{}" });
+    } catch (_) {}
     localStorage.removeItem(TOKEN_KEY);
     location.reload();
   });
