@@ -1,6 +1,6 @@
 # Subir Rookie a Hostinger: ERP y app de cajas juntos
 
-> **Versión que se sube: `7d13f20`.** Es la que se probó completa. No subas otra aunque la rama tenga cambios más nuevos.
+> **Versión que se sube: `f5c67f8`.** Es la que se probó completa. No subas otra aunque la rama tenga cambios más nuevos.
 
 Todo se baja desde GitHub, así que **desde tu PC no hay que subir archivos**.
 
@@ -201,11 +201,11 @@ scp -r root@187.124.234.72:/root/claves-rookie "E:\claves-rookie"
 ```bash
 cd /root/rookie-makers-3D
 git fetch origin +refs/heads/cursor/rookbooks-escritorio-ce38:refs/remotes/origin/cursor/rookbooks-escritorio-ce38
-git checkout -B cursor/rookbooks-escritorio-ce38 7d13f2022d09093af592cfd0ac011356225872b4
+git checkout -B cursor/rookbooks-escritorio-ce38 f5c67f8919b1e145b3392438977fea8a0f25f2bf
 git log -1 --oneline
 ```
 
-Debe empezar con `7d13f20`. Si no coincide, o sale `error: Your local changes`, detente y avísame.
+Debe empezar con `f5c67f8`. Si no coincide, o sale `error: Your local changes`, detente y avísame.
 
 Este cambio quita del servidor `backend/database_url.txt` y `backend/rookie_erp.db`. Es normal: el ERP en línea no los usa y ya quedaron en el respaldo.
 
@@ -300,7 +300,7 @@ Cuando esté bien, crea ahí las cuentas de tus clientes reales y desactiva la d
 Hazlo solo cuando los pasos 7 y 8 estén bien. Es **EN TU NAVEGADOR**, sin comandos:
 
 1. Entra a https://vercel.com y abre el proyecto `rookie-makers-3-d`.
-2. Abre **Deployments** y busca el de la rama `cursor/rookbooks-escritorio-ce38` con el mismo código de versión del paso 5. Dice `Preview` y `Ready`.
+2. Abre **Deployments** y busca el de la rama `cursor/rookbooks-escritorio-ce38` con el código `f5c67f8`, el mismo del paso 5. No elijas otro aunque sea más nuevo. Dice `Preview` y `Ready`.
 3. Presiona **⋯** → **Promote to Production** → confirma.
 4. Cuando termine, abre https://www.rookiemakers3d.com/app/ y presiona Ctrl+F5.
 5. Entra también a https://www.rookiemakers3d.com/app/login/cajas con el cliente de prueba y descarga un PDF con una foto grande.
@@ -449,12 +449,18 @@ Tampoco se puede impedir del todo que alguien con conocimientos técnicos modifi
 
 ## Qué se probó
 
-En un servidor de prueba con Docker, una base Postgres nueva y datos inventados, se corrieron tal cual los bloques de los pasos 3, 3C, 4, 5, 6 y 7, el regreso a la versión anterior, la nueva subida y el respaldo y recuperación de la app de cajas.
+Con la versión `f5c67f8`:
 
-- Al pasar de `main` a esta versión, y después de regresar y volver a subir, siguieron iguales los usuarios, 25 clientes, 25 cotizaciones y un archivo. El jefe entró con su contraseña y su autenticador de antes.
-- Desde el ERP se creó un cliente, hizo su primer acceso, descargó PDF y se contaron bien los usos: seis descargas al mismo tiempo gastaron uno, y las que fallaron no gastaron. Todo siguió ahí después de reiniciar y de reconstruir.
+- Pasaron las 56 pruebas del backend y la construcción de la página para Vercel. Vercel ya tiene lista su vista previa.
+- En Docker, en una PC con Windows, con una base Postgres nueva y datos inventados, se corrieron los bloques de los pasos 3, 3B, 3C, 4, 5, 6 y 7, el regreso a la versión anterior, la recuperación de la base completa, la nueva subida y el respaldo y recuperación de la app de cajas. Solo se cambiaron las carpetas, los puertos y los nombres de las imágenes, y se quitó n8n.
+- Al final seguían los 2 usuarios, 25 clientes, 25 cotizaciones y un archivo. El jefe entró con su contraseña y su autenticador de antes.
+- Desde el ERP se creó un cliente, hizo su primer acceso y descargó un PDF real desde el navegador: gastó un uso. Volver a descargarlo no costó. Seis descargas al mismo tiempo gastaron uno, y las que fallaron no gastaron. Todo siguió ahí después de reiniciar y de reconstruir.
+- Se revisaron las pantallas de entrada, primer acceso, editor, descarga y Mis diseños en modo claro y oscuro, en computadora, tableta y celular de 360 y 390 píxeles, de pie y acostado. Fue en Chrome simulando el toque, no en un celular real ni en Safari.
+
+Con versiones anteriores que tienen el mismo código de PDF:
+
 - El PDF del servidor se comparó con el del editor del personal en 13 diseños: todos los tamaños, caja personalizada, zoom y posición. Las medidas de las hojas y de las piezas son iguales. Solo cambian unos puntos en los bordes de las letras y figuras (menos del 1 %), porque el servidor usa Liberation Sans, que mide lo mismo que Arial.
 - Una caja normal tardó unos 5 segundos. La más grande, con nueve fotos de 9 millones de píxeles, tardó 46 y usó 1.1 GB. En un servidor lento ese caso extremo puede pasar de 60 segundos: sale un aviso y no gasta el uso.
 
-No se pudo probar: tu servidor, tu `.env`, el tamaño de tu base, el correo real, el túnel de Cloudflare, Mercado Pago, los contenedores de n8n y Ollama, `ssh`, `scp`, Vercel, ni la impresión en papel.
+No se pudo probar: tu servidor, tu `.env`, el tamaño de tu base, el correo real, el túnel de Cloudflare, Mercado Pago, los contenedores de n8n y Ollama, `ssh`, `scp`, la página ya publicada en Vercel, ni la impresión en papel.
 
