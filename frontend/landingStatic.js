@@ -122,8 +122,13 @@ function attach(server) {
 
     if (pathname === '/app') return redirect(res, '/app/' + query)
 
+    // La ruta del ERP carga React; los archivos del editor siguen protegidos.
+    if (decoded === '/app/cajas-funko' || decoded === '/app/cajas-funko/') {
+      req.url = '/app/index.html' + query
+      return next()
+    }
     // El editor de Cajas Funko se publica dentro de /app/ y requiere sesión del personal.
-    if (decoded === '/app/cajas-funko' || decoded.startsWith('/app/cajas-funko/')) {
+    if (decoded.startsWith('/app/cajas-funko/')) {
       req.url = pathname.slice('/app'.length) + query
       return next()
     }
