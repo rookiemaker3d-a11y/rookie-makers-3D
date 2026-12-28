@@ -52,7 +52,7 @@ function comprimirRgb(lienzo) {
     anterior = actual
     actual = otra
   }
-  return { w, h, datos: zlib.deflateSync(salida, { level: 6 }) }
+  return { w, h, datos: zlib.deflateSync(salida, { level: 3 }) } // 6 tarda el doble con fotos y ahorra poco
 }
 
 export class EscritorPdf {

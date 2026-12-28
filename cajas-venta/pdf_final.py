@@ -33,8 +33,9 @@ def _entero(nombre: str, normal: int) -> int:
 CUERPO_MAX = _entero("CAJAS_PDF_CUERPO_MB", 45) * 1024 * 1024
 IMAGEN_MAX = 25 * 1024 * 1024
 LADO_MAX = 8000
-PIXELES_MAX = 40_000_000
-PIXELES_TOTAL = 100_000_000  # Todas abiertas a la vez: unos 400 MB de memoria.
+# La app reduce cada foto a 3000 píxeles por lado (9 millones). Con estos topes un PDF usa cerca de 1.2 GB como máximo.
+PIXELES_MAX = 16_000_000
+PIXELES_TOTAL = 90_000_000
 SEGUNDOS_MAX = _entero("CAJAS_PDF_SEGUNDOS", 90)
 SIMULTANEOS = _entero("CAJAS_PDF_SIMULTANEOS", 2)
 ESPERA_MAX = 30
@@ -157,7 +158,7 @@ def _imagen(valor):
         raise ErrorPdf("Una de las imágenes no se puede usar. Súbela de nuevo como PNG, JPG o WebP.", codigo="IMAGEN")
     ancho, alto = medidas
     if ancho > LADO_MAX or alto > LADO_MAX or ancho * alto > PIXELES_MAX:
-        raise ErrorPdf(f"Una de las imágenes es demasiado grande ({ancho} × {alto} píxeles).", 413, "IMAGEN")
+        raise ErrorPdf(f"Una de las imágenes es demasiado grande ({ancho} × {alto} píxeles). Vuelve a subirla y la app la ajustará.", 413, "IMAGEN")
     if not _completa(datos):
         raise ErrorPdf("Una de las imágenes está dañada. Vuelve a subirla.", codigo="IMAGEN")
     return crudo, hashlib.sha256(datos).hexdigest(), ancho * alto
@@ -285,7 +286,7 @@ def falta_generador() -> str:
 
 
 def dibujar(limpio: dict) -> bytes:
-    comando = [_node(), "--max-old-space-size=768", str(GENERADOR)]
+    comando = [_node(), "--expose-gc", "--max-old-space-size=768", str(GENERADOR)]
     # Entorno mínimo: el proceso que abre imágenes ajenas no recibe la clave ni otros datos del servidor.
     entorno = {k: os.environ[k] for k in ("PATH", "SystemRoot", "TEMP", "TMP") if k in os.environ}
     entorno.update(NODE_ENV="production", CAJAS_LADO_MAX=str(LADO_MAX), CAJAS_PIXELES_MAX=str(PIXELES_MAX))

@@ -16,12 +16,27 @@ import { EscritorPdf } from './escritor-pdf.mjs'
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
 const EDITOR = path.resolve(AQUI, '..', 'cajas-funko')
 const LADO_MAX = Number(process.env.CAJAS_LADO_MAX) || 8000
-const PIXELES_MAX = Number(process.env.CAJAS_PIXELES_MAX) || 40_000_000
+const PIXELES_MAX = Number(process.env.CAJAS_PIXELES_MAX) || 16_000_000
 
 class ErrorDiseno extends Error {
   constructor(codigo, mensaje) {
     super(mensaje)
     this.codigo = codigo
+  }
+}
+
+// Los lienzos viven fuera de la memoria que vigila Node, así que hay que pedirle que suelte los que ya no se usan.
+let creados = 0
+function liberar() {
+  creados += 1
+  if (globalThis.gc && creados % 4 === 0) globalThis.gc()
+}
+
+// La memoria de imágenes y lienzos se devuelve hasta la siguiente vuelta de Node.
+async function soltar() {
+  for (let i = 0; i < 2 && globalThis.gc; i++) {
+    globalThis.gc()
+    await new Promise((listo) => setImmediate(listo))
   }
 }
 
@@ -35,6 +50,7 @@ function prepararEntorno() {
   globalThis.document = {
     createElement(nombre) {
       if (nombre !== 'canvas') throw new Error('Elemento no disponible: ' + nombre)
+      liberar()
       const lienzo = createCanvas(1, 1)
       // pdf-export.js pasa cada hoja como PNG; aquí se entrega el lienzo tal cual, sin comprimirlo dos veces.
       lienzo.toDataURL = () => lienzo
@@ -87,12 +103,17 @@ async function generar(diseno) {
   const art = { ...diseno.art, faceImages: {} }
   for (const clave of ['character', 'character2', 'bgLeft', 'logoBox', 'logoBrand']) {
     art[clave] = await abrirImagen(diseno.images[clave])
+    diseno.images[clave] = ''
   }
   for (const [cara, datos] of Object.entries(diseno.images.faceImages || {})) {
     art.faceImages[cara] = await abrirImagen(datos)
+    diseno.images.faceImages[cara] = ''
   }
   const layout = globalThis.CajasFunkoDieline.buildLayout(diseno.params)
   const images = globalThis.CajasFunkoArtwork.composeAll(layout, art)
+  // Ya están dibujadas en las caras.
+  for (const clave of ['character', 'character2', 'bgLeft', 'logoBox', 'logoBrand', 'faceImages']) art[clave] = null
+  await soltar()
   const pdf = await globalThis.CajasFunkoPdf.exportPdf({ layout, images, pageKey: diseno.pageKey, download: false })
   return Buffer.from(await pdf.blob.arrayBuffer())
 }
