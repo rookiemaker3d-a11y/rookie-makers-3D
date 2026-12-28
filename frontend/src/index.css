@@ -467,3 +467,29 @@ html[data-theme] select option:disabled,
 html:not([data-theme]) select option:disabled {
   opacity: 0.6;
 }
+
+@media (max-width: 760px) {
+  .erp-integrated-layout > header > div { flex-wrap: wrap; }
+  .erp-standard-row { position: relative; }
+  .erp-standard-row > aside {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 30;
+    width: min(288px, 85vw);
+    max-height: 75vh;
+    overflow-y: auto;
+    border-radius: 1rem;
+    background: var(--theme-bg-page);
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.3);
+  }
+  .erp-standard-row.sidebar-closed { gap: 0; }
+  .erp-standard-row.sidebar-closed > aside { display: none; }
+}
+
+@media (max-width: 760px) {
+  .erp-integrated-layout > header > div > div:last-child {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+  }
+}

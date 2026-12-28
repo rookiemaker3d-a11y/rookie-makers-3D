@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { Card, SectionHeader } from '../components/ui'
+import ClientesCajasAdmin from '../components/ClientesCajasAdmin'
 import {
   ShieldCheck,
   ShieldOff,
@@ -14,6 +15,30 @@ import {
   Plus,
 } from 'lucide-react'
 
+const NOMBRES = {
+  administrador: 'Administrador',
+  vendedor: 'Diseñador / vendedor',
+  vendedor_ventas: 'Vendedor',
+  disenador_3d: 'Diseñador 3D',
+  disenador_rookie: 'Diseñador Rookie',
+  disenador_emanuel: 'Diseñador Emanuel',
+}
+const nombrePlan = (role) => NOMBRES[role] || String(role || '').replace(/_/g, ' ')
+
+function Fecha({ iso, vacio }) {
+  if (!iso) return <span className="theme-text-muted">{vacio}</span>
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return <span className="theme-text-muted">—</span>
+  const dias = Math.ceil((d.getTime() - Date.now()) / 86400000)
+  return (
+    <span className="theme-text">
+      {d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}
+      <span className={`block text-xs mt-0.5 ${dias <= 0 ? 'text-red-500' : 'theme-text-muted'}`}>
+        {dias <= 0 ? 'Vencido' : dias === 1 ? 'Vence en 1 día' : `Vence en ${dias} días`}
+      </span>
+    </span>
+  )
+}
 export default function PerfilesAdmin() {
   const { api, user } = useAuth()
   const [items, setItems] = useState([])
@@ -39,6 +64,8 @@ export default function PerfilesAdmin() {
   const [mpValidDays, setMpValidDays] = useState(30)
   const [mpPayingHoras, setMpPayingHoras] = useState(false)
   const [mpHorasUrl, setMpHorasUrl] = useState('')
+  const [seccion, setSeccion] = useState('usuarios')
+  const [buscar, setBuscar] = useState('')
   const [planeDraft, setPlaneDraft] = useState({ role: '', precio_mxn: 500, periodo_dias: 30 })
 
   const load = () => {
@@ -311,14 +338,6 @@ export default function PerfilesAdmin() {
     }
   }
 
-  const daysLeft = (iso) => {
-    if (!iso) return null
-    const d = new Date(iso)
-    if (Number.isNaN(d.getTime())) return null
-    const diff = d.getTime() - Date.now()
-    return Math.ceil(diff / (1000 * 60 * 60 * 24))
-  }
-
   const updatePlaneRow = (idx, field, value) => {
     setPlanesEdit((prev) => {
       const next = [...prev]
@@ -330,21 +349,48 @@ export default function PerfilesAdmin() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Perfiles, suscripción y costos"
-        subtitle="Ciber: vende horas (manual o Mercado Pago), validez del paquete, suscripción mensual, Rookie/Emanuel, alertas por usuario y correos."
+        title="Perfiles y suscripción"
+        subtitle="Administra los usuarios del ERP, sus suscripciones y horas, y las cuentas de clientes de la app de cajas."
       />
 
-      {msg && <p className="text-cyan-500 text-sm">{msg}</p>}
-      {err && <p className="text-red-500 text-sm">{err}</p>}
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2" role="tablist" aria-label="Secciones de perfiles">
+        {[
+          ['usuarios', 'Usuarios del ERP'],
+          ['cajas', 'Clientes de la app de cajas'],
+          ['planes', 'Planes y precios'],
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            id={`perfiles-tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={seccion === id}
+            aria-controls={`perfiles-panel-${id}`}
+            onClick={() => setSeccion(id)}
+            className={`px-3 sm:px-4 py-2.5 rounded-lg border text-sm font-medium ${id === 'planes' ? 'col-span-2' : ''} ${seccion === id ? 'bg-blue-600 border-blue-600 text-white' : 'theme-border theme-text'}`}
+            style={seccion === id ? undefined : { background: 'var(--theme-bg-card)' }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
+      <div id="perfiles-panel-cajas" role="tabpanel" aria-labelledby="perfiles-tab-cajas" hidden={seccion !== 'cajas'}>
+        <ClientesCajasAdmin />
+      </div>
+
+      <div hidden={seccion === 'cajas'} className="space-y-2">
+        {msg && <p role="status" className="text-sm theme-text">{msg}</p>}
+        {err && <p role="alert" className="text-red-500 text-sm">{typeof err === 'string' ? err : 'No se pudo completar la acción.'}</p>}
+      </div>
+
+      <div id="perfiles-panel-planes" role="tabpanel" aria-labelledby="perfiles-tab-planes" hidden={seccion !== 'planes'}>
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h3 className="text-sm font-semibold theme-text">Costos de suscripción (Mercado Pago)</h3>
-            <p className="text-[11px] theme-text-dim mt-0.5 max-w-xl">
-              Esto alimenta el desplegable de <strong className="theme-text font-normal">Solicitar pago</strong>: cada fila es un{' '}
-              <code className="text-[10px] bg-white/10 px-1 rounded">plan_role</code> con precio mensual. Los diseñadores siguen con rol de app{' '}
-              <code className="text-[10px] bg-white/10 px-1 rounded">vendedor</code>; el cobro distinto va en columna Diseñador + estos planes.
+            <h3 className="text-lg font-semibold theme-text">Planes y precios de suscripción</h3>
+            <p className="text-sm theme-text-muted mt-1 max-w-2xl">
+              Define cuánto se cobra por cada plan en Mercado Pago. El tipo de diseñador que asignes a un usuario determina qué plan se le cobra.
             </p>
           </div>
           <button
@@ -357,16 +403,9 @@ export default function PerfilesAdmin() {
             {savingPlanes ? 'Guardando…' : 'Guardar planes'}
           </button>
         </div>
-        <p className="text-xs theme-text-muted mb-3">
-          Planes por defecto: <code className="text-[11px] bg-white/10 px-1 rounded">vendedor</code>,{' '}
-          <code className="text-[11px] bg-white/10 px-1 rounded">disenador_3d</code>,{' '}
-          <code className="text-[11px] bg-white/10 px-1 rounded">disenador_rookie</code>,{' '}
-          <code className="text-[11px] bg-white/10 px-1 rounded">disenador_emanuel</code>. Si en el modal solo ves 3 opciones, reinicia el backend
-          (el arranque inserta filas que falten) o añade un plan abajo y guarda.
-        </p>
-        <div className="flex flex-wrap items-end gap-2 mb-4 p-3 rounded-xl border border-white/10 bg-white/[0.03]">
+        <div className="flex flex-wrap items-end gap-2 mb-4 p-3 rounded-xl border theme-border">
           <div className="min-w-[140px] flex-1">
-            <label className="block text-[11px] theme-text-muted mb-1">Nuevo id de plan (sin espacios)</label>
+            <label className="block text-[11px] theme-text-muted mb-1">Identificador del nuevo plan</label>
             <input
               type="text"
               placeholder="ej. disenador_3d"
@@ -398,32 +437,34 @@ export default function PerfilesAdmin() {
           <button
             type="button"
             onClick={addPlaneFromDraft}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-sm"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl btn-secondary text-sm"
           >
             <Plus className="w-4 h-4" />
-            Añadir a la tabla
+            Añadir plan
           </button>
         </div>
         {planesEdit.length === 0 ? (
-          <p className="text-sm theme-text-muted">Sin planes. Recarga tras reiniciar el backend.</p>
+          <p className="text-sm theme-text-muted">No hay planes. Añade un plan y guarda los cambios.</p>
         ) : (
-          <div className="overflow-x-auto theme-table rounded-xl border border-white/10 text-sm">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-white/10">
-                  <th className="p-2 font-semibold">Rol / plan</th>
-                  <th className="p-2 font-semibold">Precio MXN</th>
-                  <th className="p-2 font-semibold">Días periodo</th>
-                  <th className="p-2 font-semibold">Activo</th>
+          <div className="theme-table rounded-xl border theme-border text-sm">
+            <table className="w-full text-left block md:table">
+              <thead className="hidden md:table-header-group">
+                <tr className="border-b theme-border">
+                  <th className="p-2 font-semibold">Plan</th>
+                  <th className="p-2 font-semibold">Precio (MXN)</th>
+                  <th className="p-2 font-semibold">Duración (días)</th>
+                  <th className="p-2 font-semibold">Disponible</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="block md:table-row-group">
                 {planesEdit.map((p, idx) => (
-                  <tr key={p.role} className="border-b border-white/5">
-                    <td className="p-2 theme-text-muted font-mono text-xs">{p.role}</td>
-                    <td className="p-2">
+                  <tr key={p.role} className="grid grid-cols-2 gap-2 p-3 border-b theme-border md:table-row md:p-0">
+                    <td className="col-span-2 md:p-2 theme-text text-sm">{nombrePlan(p.role)}<span className="block text-xs theme-text-muted">{p.role}</span></td>
+                    <td className="md:p-2">
+                      <span className="block md:hidden text-xs theme-text-muted mb-1">Precio (MXN)</span>
                       <input
                         type="number"
+                        aria-label={`Precio de ${nombrePlan(p.role)}`}
                         min={0}
                         step={1}
                         value={p.precio_mxn}
@@ -431,18 +472,22 @@ export default function PerfilesAdmin() {
                         className="theme-input w-24 px-2 py-1 rounded-lg border text-sm"
                       />
                     </td>
-                    <td className="p-2">
+                    <td className="md:p-2">
+                      <span className="block md:hidden text-xs theme-text-muted mb-1">Duración (días)</span>
                       <input
                         type="number"
+                        aria-label={`Duración de ${nombrePlan(p.role)}`}
                         min={1}
                         value={p.periodo_dias}
                         onChange={(e) => updatePlaneRow(idx, 'periodo_dias', Number(e.target.value) || 30)}
                         className="theme-input w-20 px-2 py-1 rounded-lg border text-sm"
                       />
                     </td>
-                    <td className="p-2">
+                    <td className="md:p-2">
+                      <span className="block md:hidden text-xs theme-text-muted mb-1">Disponible</span>
                       <input
                         type="checkbox"
+                        aria-label={`Disponibilidad de ${nombrePlan(p.role)}`}
                         checked={!!p.activo}
                         onChange={(e) => updatePlaneRow(idx, 'activo', e.target.checked)}
                         className="rounded"
@@ -456,20 +501,38 @@ export default function PerfilesAdmin() {
         )}
       </Card>
 
+      </div>
+
+      <div id="perfiles-panel-usuarios" role="tabpanel" aria-labelledby="perfiles-tab-usuarios" hidden={seccion !== 'usuarios'}>
       <Card>
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <div className="text-sm theme-text-muted">
-            Admin: <span className="theme-text">{user?.email}</span>
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <h3 className="text-lg font-semibold theme-text">Usuarios del ERP</h3>
+            <p className="text-sm theme-text-muted mt-1">
+              Personal que entra al ERP. Aquí controlas sus suscripciones, horas y acceso.
+            </p>
           </div>
           <button
             type="button"
             onClick={load}
             disabled={loading}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-white/20 text-sm hover:bg-white/5 disabled:opacity-60"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border theme-border theme-text text-sm hover:opacity-80 disabled:opacity-60"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Recargar
+            Actualizar
           </button>
+        </div>
+
+        <div className="mb-4 max-w-md">
+          <label htmlFor="buscar-usuario-erp" className="block text-sm theme-text-secondary mb-1">Buscar usuario</label>
+          <input
+            id="buscar-usuario-erp"
+            type="search"
+            value={buscar}
+            onChange={(e) => setBuscar(e.target.value)}
+            placeholder="Nombre o correo electrónico"
+            className="theme-input w-full px-3 py-2 rounded-lg border text-sm"
+          />
         </div>
 
         {loading ? (
@@ -477,169 +540,151 @@ export default function PerfilesAdmin() {
             <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
-          <div className="overflow-x-auto theme-table rounded-xl border border-white/10">
-            <table className="w-full text-left text-sm min-w-[1040px]">
-              <thead>
-                <tr className="border-b border-white/10">
-                  <th className="p-2 font-semibold">ID</th>
-                  <th className="p-2 font-semibold">Email</th>
-                  <th className="p-2 font-semibold" title="Permiso de login en la app (vendedor / administrador / …)">
-                    Rol app
-                  </th>
-                  <th className="p-2 font-semibold" title="Plan de cobro sugerido en Mercado Pago">
-                    Diseñador
-                  </th>
-                  <th className="p-2 font-semibold">Horas</th>
-                  <th className="p-2 font-semibold">Vence horas</th>
-                  <th className="p-2 font-semibold" title="Precio del plan que se usará al cobrar suscripción">
-                    Cobro MP
-                  </th>
-                  <th className="p-2 font-semibold">Vence sub.</th>
-                  <th className="p-2 font-semibold">Avisos</th>
-                  <th className="p-2 font-semibold">Activo</th>
-                  <th className="p-2 font-semibold w-[340px]">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((u) => {
-                  const active = u.is_active !== false
-                  const plan = cobroPlanForUser(u)
-                  const vence = u.subscription_expires_at || null
-                  const left = daysLeft(vence)
-                  const horas = Number(u.horas_saldo ?? 0)
-                  return (
-                    <tr key={u.id} className="border-b border-white/5">
-                      <td className="p-2 theme-text tabular-nums">{u.id}</td>
-                      <td className="p-2 theme-text">{u.email}</td>
-                      <td className="p-2 theme-text-muted text-xs">{u.role}</td>
-                      <td className="p-2">
+          <ul className="space-y-3">
+            {items
+              .filter((u) => {
+                const q = buscar.trim().toLowerCase()
+                return !q || [u.nombre, u.email, nombrePlan(u.role)].some((v) => String(v || '').toLowerCase().includes(q))
+              })
+              .map((u) => {
+                const active = u.is_active !== false
+                const plan = cobroPlanForUser(u)
+                const vence = u.subscription_expires_at || null
+                const horas = Number(u.horas_saldo ?? 0)
+                const accion = 'inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border theme-border theme-text text-sm font-medium hover:opacity-80 disabled:opacity-50'
+                return (
+                  <li key={u.id} className="rounded-xl border theme-border p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b theme-border">
+                      <div className="min-w-0">
+                        <p className="font-semibold theme-text break-words">{u.nombre || u.email}</p>
+                        {u.nombre && <p className="text-sm theme-text-muted break-all">{u.email}</p>}
+                        <p className="text-xs theme-text-muted mt-1">
+                          Tipo de usuario: {nombrePlan(u.role)} · N.º {u.id}
+                          {u.id === user?.id ? ' · Tu cuenta' : ''}
+                        </p>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-semibold theme-text ${active ? 'bg-emerald-500/15' : 'bg-red-500/15'}`}>
+                        {active ? 'Acceso activo' : 'Acceso desactivado'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 py-4 text-sm">
+                      <div className="min-w-0 col-span-2 sm:col-span-1">
+                        <label htmlFor={`plan-usuario-${u.id}`} className="block text-xs font-semibold theme-text-muted mb-1">Tipo de diseñador</label>
                         <select
+                          id={`plan-usuario-${u.id}`}
                           value={u.disenador_tipo || ''}
                           onChange={(e) => onDisenadorChange(u, e.target.value)}
-                          className="theme-input text-xs px-2 py-1 rounded-lg border max-w-[200px]"
+                          className="theme-input w-full text-sm px-2 py-1 rounded-lg border"
                         >
-                          <option value="">— (solo rol app)</option>
+                          <option value="">Según su tipo de usuario</option>
                           <option value="disenador_3d">Diseñador 3D</option>
                           <option value="rookie">Rookie</option>
                           <option value="emanuel">Emanuel</option>
                         </select>
-                      </td>
-                      <td className="p-2 theme-text tabular-nums text-xs">{horas.toFixed(1)} h</td>
-                      <td className="p-2 theme-text-muted text-xs">
-                        {u.horas_paquete_expira_at ? (
-                          <span className={daysLeft(u.horas_paquete_expira_at) != null && daysLeft(u.horas_paquete_expira_at) <= 0 ? 'text-red-400' : ''}>
-                            {new Date(u.horas_paquete_expira_at).toLocaleString()}{' '}
-                            {daysLeft(u.horas_paquete_expira_at) != null ? `(${daysLeft(u.horas_paquete_expira_at)} d)` : ''}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="p-2 theme-text-muted text-xs">
-                        {plan ? `${plan.role} · $${Number(plan.precio_mxn || 0).toFixed(0)}/mes` : '—'}
-                      </td>
-                      <td className="p-2 theme-text-muted text-xs">
-                        {vence ? (
-                          <span className={left != null && left <= 0 ? 'text-red-400' : 'theme-text'}>
-                            {new Date(vence).toLocaleString()} {left != null ? `(${left} d)` : ''}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="p-2 text-center">
-                        <input
-                          type="checkbox"
-                          title="Recibir alertas automáticas de suscripción/pago"
-                          checked={u.recibir_alertas_suscripcion !== false}
-                          onChange={(e) => toggleAlertasUsuario(u, e.target.checked)}
-                          className="rounded"
-                        />
-                      </td>
-                      <td className="p-2">
-                        <span className={active ? 'text-emerald-500' : 'text-red-400'}>{active ? 'Sí' : 'No'}</span>
-                      </td>
-                      <td className="p-1">
-                        <div className="flex flex-wrap gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openPay(u)}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] theme-text"
-                            title="Mercado Pago suscripción"
-                          >
-                            <CreditCard className="w-3.5 h-3.5 text-cyan-400" />
-                            Sub.
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMpHorasUser(u)
-                              setMpHorasUrl('')
-                              setMpHorasQty(5)
-                              setMpPrecioHora(100)
-                              setMpValidDays(30)
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-violet-500/20 text-[11px] theme-text"
-                            title="Vender horas con Mercado Pago"
-                          >
-                            <Clock className="w-3.5 h-3.5 text-violet-300" />
-                            MP h
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setHoursDelta(5)
-                              setPackValidDays(0)
-                              setHoursOpen(u)
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/10 text-[11px] theme-text"
-                            title="Sumar/restar horas y validez del paquete (manual)"
-                          >
-                            <Clock className="w-3.5 h-3.5" />
-                            Horas
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => enviarAvisoPago(u)}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/10 text-[11px] theme-text"
-                            title="Correo a usuario y admin (SMTP)"
-                          >
-                            <Mail className="w-3.5 h-3.5 text-amber-400" />
-                            Aviso
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setActive(u, true)}
-                            disabled={active}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] disabled:opacity-50"
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                            Abrir
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setActive(u, false)}
-                            disabled={!active || u.id === user?.id}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-red-600 text-white text-[11px] disabled:opacity-50"
-                          >
-                            <ShieldOff className="w-3.5 h-3.5" />
-                            Cerrar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold theme-text-muted mb-1">Suscripción</p>
+                        <p className="theme-text">
+                          {plan ? `${nombrePlan(plan.role)} · $${Number(plan.precio_mxn || 0).toFixed(0)} MXN` : 'Sin plan asignado'}
+                        </p>
+                        <p className="text-xs theme-text-muted mt-1">Vencimiento de la suscripción</p>
+                        <Fecha iso={vence} vacio="Sin fecha" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold theme-text-muted mb-1">Horas disponibles</p>
+                        <p className="theme-text tabular-nums">{horas.toFixed(1)} horas</p>
+                        <p className="text-xs theme-text-muted mt-1">Vencimiento de las horas</p>
+                        <Fecha iso={u.horas_paquete_expira_at} vacio="Sin fecha" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold theme-text-muted mb-1">Avisos automáticos</p>
+                        <label className="inline-flex items-start gap-2 theme-text cursor-pointer">
+                          <input
+                            type="checkbox"
+                            title="Recibir alertas automáticas de suscripción/pago"
+                            checked={u.recibir_alertas_suscripcion !== false}
+                            onChange={(e) => toggleAlertasUsuario(u, e.target.checked)}
+                            className="rounded mt-1"
+                          />
+                          Recibir avisos de suscripción y pago
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-2 pt-3 border-t theme-border">
+                      <button type="button" onClick={() => openPay(u)} className={accion} title="Generar un enlace de Mercado Pago para cobrar la suscripción">
+                        <CreditCard className="w-4 h-4 shrink-0" />
+                        Cobrar suscripción
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMpHorasUser(u)
+                          setMpHorasUrl('')
+                          setMpHorasQty(5)
+                          setMpPrecioHora(100)
+                          setMpValidDays(30)
+                        }}
+                        className={accion}
+                        title="Generar un enlace de Mercado Pago para vender horas"
+                      >
+                        <Clock className="w-4 h-4 shrink-0" />
+                        Cobrar horas
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHoursDelta(5)
+                          setPackValidDays(0)
+                          setHoursOpen(u)
+                        }}
+                        className={accion}
+                        title="Agregar o quitar horas manualmente"
+                      >
+                        <Clock className="w-4 h-4 shrink-0" />
+                        Ajustar horas
+                      </button>
+                      <button type="button" onClick={() => enviarAvisoPago(u)} className={accion} title="Enviar un recordatorio de pago al usuario y al administrador">
+                        <Mail className="w-4 h-4 shrink-0" />
+                        Enviar recordatorio
+                      </button>
+                      {!active && <button
+                        type="button"
+                        onClick={() => setActive(u, true)}
+                        className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium disabled:opacity-50"
+                      >
+                        <ShieldCheck className="w-4 h-4 shrink-0" />
+                        Activar acceso
+                      </button>}
+                      {active && <button
+                        type="button"
+                        onClick={() => setActive(u, false)}
+                        disabled={!active || u.id === user?.id}
+                        className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-medium disabled:opacity-50"
+                      >
+                        <ShieldOff className="w-4 h-4 shrink-0" />
+                        Desactivar acceso
+                      </button>}
+                    </div>
+                  </li>
+                )
+              })}
+            {items.filter((u) => {
+              const q = buscar.trim().toLowerCase()
+              return !q || [u.nombre, u.email, nombrePlan(u.role)].some((v) => String(v || '').toLowerCase().includes(q))
+            }).length === 0 && (
+              <li className="py-6 text-sm theme-text-muted">{buscar.trim() ? 'No hay usuarios que coincidan con la búsqueda.' : 'No hay usuarios del ERP.'}</li>
+            )}
+          </ul>
         )}
       </Card>
+      </div>
 
       {mpHorasUser && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="rounded-2xl border theme-border theme-bg-card p-6 w-full max-w-md shadow-xl">
-            <h3 className="text-lg font-bold theme-text mb-2">Vender horas (Mercado Pago)</h3>
+          <div className="rounded-2xl border theme-border p-6 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl" style={{ background: 'var(--theme-bg-page)' }}>
+            <h3 className="text-lg font-bold theme-text mb-2">Cobrar horas con Mercado Pago</h3>
             <p className="text-sm theme-text-muted mb-4">{mpHorasUser.email}</p>
             <div className="grid grid-cols-2 gap-3 mb-3">
               <div>
@@ -664,7 +709,7 @@ export default function PerfilesAdmin() {
                 />
               </div>
             </div>
-            <label className="block text-xs theme-text-muted mb-1">Válidas N días tras pagar (0 = sin caducidad automática en MP)</label>
+            <label className="block text-xs theme-text-muted mb-1">Días de validez después del pago (0 = sin vencimiento)</label>
             <input
               type="number"
               min={0}
@@ -679,7 +724,7 @@ export default function PerfilesAdmin() {
                 disabled={mpPayingHoras}
                 className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm disabled:opacity-50"
               >
-                {mpPayingHoras ? '…' : 'Generar link MP'}
+                {mpPayingHoras ? '…' : 'Generar enlace de pago'}
               </button>
               <button type="button" onClick={() => setMpHorasUser(null)} className="px-4 py-2 rounded-xl btn-secondary text-sm">
                 Cerrar
@@ -698,11 +743,11 @@ export default function PerfilesAdmin() {
 
       {hoursOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="rounded-2xl border theme-border theme-bg-card p-6 w-full max-w-sm shadow-xl">
+          <div className="rounded-2xl border theme-border p-6 w-full max-w-sm max-h-[90vh] overflow-y-auto shadow-xl" style={{ background: 'var(--theme-bg-page)' }}>
             <h3 className="text-lg font-bold theme-text mb-2">Horas de uso</h3>
             <p className="text-sm theme-text-muted mb-3">{hoursOpen.email}</p>
             <p className="text-xs theme-text-dim mb-2">Saldo actual: {Number(hoursOpen.horas_saldo ?? 0).toFixed(1)} h</p>
-            <label className="block text-xs theme-text-muted mb-1">Sumar (negativo resta)</label>
+            <label className="block text-xs theme-text-muted mb-1">Horas a agregar (usa un número negativo para quitar)</label>
             <input
               type="number"
               step={0.5}
@@ -710,7 +755,7 @@ export default function PerfilesAdmin() {
               onChange={(e) => setHoursDelta(Number(e.target.value))}
               className="theme-input w-full px-3 py-2 rounded-xl border mb-3"
             />
-            <label className="block text-xs theme-text-muted mb-1">Validez del paquete desde hoy (días, 0 = no cambiar fecha)</label>
+            <label className="block text-xs theme-text-muted mb-1">Días de validez desde hoy (0 = mantener la fecha actual)</label>
             <input
               type="number"
               min={0}
@@ -719,7 +764,7 @@ export default function PerfilesAdmin() {
               className="theme-input w-full px-3 py-2 rounded-xl border mb-2"
             />
             <p className="text-[11px] theme-text-dim mb-3">
-              Si pones días, se fija “vence horas”. Al vencer, el job pone saldo en 0 (modo ciber).
+              Cuando se cumpla esa fecha, las horas disponibles volverán a cero.
             </p>
             <div className="flex gap-2">
               <button
@@ -740,7 +785,7 @@ export default function PerfilesAdmin() {
 
       {payOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="rounded-2xl border-2 theme-border theme-bg-card backdrop-blur-xl p-6 w-full max-w-lg shadow-xl">
+          <div className="rounded-2xl border-2 theme-border p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl" style={{ background: 'var(--theme-bg-page)' }}>
             <div className="flex items-center justify-between gap-3 mb-2">
               <h2 className="text-lg font-bold theme-text flex items-center gap-2">
                 <CalendarClock className="w-5 h-5 text-cyan-400" /> Solicitar pago
@@ -753,14 +798,14 @@ export default function PerfilesAdmin() {
               Usuario: <span className="theme-text">{payUser?.email}</span>
             </p>
             <p className="text-[11px] theme-text-dim mb-4">
-              Los importes y nombres de plan se editan en la tarjeta superior <strong className="theme-text font-normal">Costos de suscripción</strong>; guarda y recarga si no ves un plan nuevo.
+              Los precios y nombres de los planes se editan en <strong className="theme-text font-normal">Planes y precios</strong>.
             </p>
             {planesSorted.length === 0 ? (
-              <p className="text-sm text-amber-400 mb-3">No hay planes. Reinicia el backend o guarda planes arriba.</p>
+              <p className="text-sm text-amber-400 mb-3">No hay planes. Agrega un plan en Planes y precios.</p>
             ) : null}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs theme-text-muted mb-1">Plan (rol)</label>
+                <label className="block text-xs theme-text-muted mb-1">Plan</label>
                 <select
                   value={payPlanRole}
                   onChange={(e) => setPayPlanRole(e.target.value)}
@@ -769,7 +814,7 @@ export default function PerfilesAdmin() {
                   <option value="">— Elige un plan —</option>
                   {planesSorted.map((p) => (
                     <option key={p.role} value={p.role}>
-                      {p.role} · ${Number(p.precio_mxn || 0).toFixed(0)}/mes · {p.activo === false ? 'inactivo' : 'activo'}
+                      {nombrePlan(p.role)} · ${Number(p.precio_mxn || 0).toFixed(0)} MXN · {p.activo === false ? 'inactivo' : 'activo'}
                     </option>
                   ))}
                 </select>
@@ -808,7 +853,7 @@ export default function PerfilesAdmin() {
               </div>
             )}
             <p className="text-[11px] theme-text-dim mt-3">
-              El perfil se extiende cuando Mercado Pago confirma el pago (webhook). Para producción usa credenciales productivas en el VPS.
+              La suscripción se extiende cuando Mercado Pago confirma el pago.
             </p>
           </div>
         </div>

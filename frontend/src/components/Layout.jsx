@@ -84,7 +84,7 @@ export default function Layout() {
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 760px)').matches)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const integrated = ['/rookbooks', '/cajas-funko'].includes(location.pathname.replace(/\/+$/, ''))
-  const mobileMenu = integrated && mobile
+  const mobileMenu = mobile
   const menuOpen = mobileMenu ? mobileSidebarOpen : sidebarOpen
 
   useEffect(() => {
@@ -140,7 +140,7 @@ export default function Layout() {
         className="sticky top-0 z-50 border-b backdrop-blur-xl transition-colors duration-300"
         style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-bg-header)' }}
       >
-        <div className={`w-full ${integrated ? '' : 'max-w-[1600px]'} mx-auto px-4 sm:px-6 py-3 flex items-center justify-between`}>
+        <div className={`w-full ${integrated ? '' : 'max-w-[1600px]'} mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2`}>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -153,19 +153,18 @@ export default function Layout() {
               {menuOpen ? <CloseIcon className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
             <Link to="/" className="flex items-center gap-2 theme-text" title="Rookie Makers 3D">
-              {logoError ? (
-                <span className="theme-text font-semibold text-lg">Rookie Makers 3D</span>
-              ) : (
+              {!logoError && (
                 <img
                   src={publicPath('logos/logo-cotizacion.png')}
-                  alt="Rookie Makers 3D"
+                  alt=""
                   className="h-8 w-auto object-contain max-w-[180px]"
                   onError={() => setLogoError(true)}
                 />
               )}
+              <span className="theme-text font-semibold text-base sm:text-lg whitespace-nowrap">Rookie Makers 3D</span>
             </Link>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-3">
             <button
               type="button"
               onClick={toggleTheme}
@@ -204,7 +203,7 @@ export default function Layout() {
       </header>
 
       <div className={integrated ? 'erp-integrated-content' : 'w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-6'}>
-        <div className={integrated ? `erp-integrated-row ${menuOpen ? '' : 'sidebar-closed'}` : 'flex gap-4'}>
+        <div className={integrated ? `erp-integrated-row ${menuOpen ? '' : 'sidebar-closed'}` : `flex gap-4 erp-standard-row ${menuOpen ? '' : 'sidebar-closed'}`}>
           <aside
             className={`shrink-0 transition-all duration-200 ${menuOpen ? 'w-72' : 'w-0'} overflow-hidden`}
             onClick={mobileMenu ? (e) => { if (e.target.closest('a')) setMobileSidebarOpen(false) } : undefined}

@@ -4,9 +4,11 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,6 +22,39 @@ HOST = "127.0.0.1"
 PORT = 8091
 PRECIO_LISTA = 15
 LOCK = threading.Lock()
+
+
+@contextmanager
+def bloqueo_tienda():
+    """Coordina las escrituras con el ERP, que administra las mismas cuentas."""
+    with LOCK:
+        DATA_DIR.mkdir(exist_ok=True)
+        with open(DATA_DIR / "tienda.lock", "a+b") as archivo:
+            limite = time.time() + 10
+            while True:
+                try:
+                    archivo.seek(0)
+                    if os.name == "nt":
+                        import msvcrt
+                        msvcrt.locking(archivo.fileno(), msvcrt.LK_NBLCK, 1)
+                    else:
+                        import fcntl
+                        fcntl.flock(archivo.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError:
+                    if time.time() >= limite:
+                        raise TimeoutError("No se pudo acceder a los datos de cajas.")
+                    time.sleep(0.05)
+            try:
+                yield
+            finally:
+                archivo.seek(0)
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(archivo.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(archivo.fileno(), fcntl.LOCK_UN)
 
 MIME_OK = True
 
@@ -244,7 +279,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = unquote(path)
         body = self.read_json() if method in ("POST", "PUT") else {}
         try:
-            with LOCK:
+            with bloqueo_tienda():
                 data = load_store()
                 result, code = self.route(method, path, body, data)
                 if code < 400:
@@ -325,6 +360,8 @@ class Handler(SimpleHTTPRequestHandler):
         perfil = next((p for p in data["perfiles"] if p["correo"] == correo), None)
         if not perfil or not hmac.compare_digest(perfil["clave_hash"], hash_secret(clave, perfil["salt"])):
             return {"error": "Correo o clave incorrectos."}, 401
+        if perfil.get("activo") is False:
+            return {"error": "Esta cuenta está desactivada. Contacta a Rookie Makers 3D."}, 403
         token = secrets.token_hex(24)
         data["sesiones"][token] = sesion_nueva("cliente", perfil["id"])
         return {"token": token, "nombre": perfil["nombre"]}, 200
@@ -339,7 +376,10 @@ class Handler(SimpleHTTPRequestHandler):
         ses = find_session(data, self.bearer())
         if not ses or ses.get("tipo") != "cliente":
             return None
-        return next((p for p in data["perfiles"] if p["id"] == ses.get("perfil_id")), None)
+        return next(
+            (p for p in data["perfiles"] if p["id"] == ses.get("perfil_id") and p.get("activo") is not False),
+            None,
+        )
 
     def dueno_ok(self, data) -> bool:
         ses = find_session(data, self.bearer())
@@ -541,7 +581,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 def main():
     DATA_DIR.mkdir(exist_ok=True)
-    with LOCK:
+    with bloqueo_tienda():
         load_store()
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print("Cajas para vender en http://%s:%s/" % (HOST, PORT))
