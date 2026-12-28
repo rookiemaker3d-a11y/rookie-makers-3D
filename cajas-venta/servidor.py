@@ -1,10 +1,12 @@
 """Servidor local de la app de cajas para vender. Solo escucha en esta PC."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -12,15 +14,18 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlencode, urlparse
 
 ROOT = Path(__file__).resolve().parent
-DATA_DIR = ROOT / "data"
+DATA_DIR = Path(os.environ.get("CAJAS_VENTA_DATA_DIR") or ROOT / "data")
 STORE = DATA_DIR / "tienda.json"
 TRANSFER_FILE = ROOT / "config-transferencia.json"
 HOST = "127.0.0.1"
 PORT = 8091
 PRECIO_LISTA = 15
+# Los pagos se hacen fuera de la app: el PDF se habilita con los usos que da el administrador en el ERP.
+# El código y los registros de pagos se conservan, pero ninguna de esas rutas funciona mientras esto sea False.
+PAGOS_EN_APP = False
 LOCK = threading.Lock()
 
 
@@ -65,6 +70,112 @@ def now_iso() -> str:
 
 def hash_secret(secret: str, salt: str) -> str:
     return hashlib.pbkdf2_hmac("sha256", secret.encode("utf-8"), salt.encode("utf-8"), 120000).hex()
+
+
+ESPECIALES = "!@#$%^&*()_+-=[]{}|;:',.<>?/`~"
+
+
+def validar_clave(clave: str) -> str:
+    """Mismas reglas que las contraseñas del ERP (app/auth.py). Devuelve el error o una cadena vacía."""
+    if len(clave) < 12:
+        return "La contraseña debe tener al menos 12 caracteres."
+    if len(clave) > 128:
+        return "La contraseña puede tener hasta 128 caracteres."
+    if not any(c.isupper() for c in clave):
+        return "La contraseña debe incluir al menos una mayúscula."
+    if not any(c.islower() for c in clave):
+        return "La contraseña debe incluir al menos una minúscula."
+    if not any(c.isdigit() for c in clave):
+        return "La contraseña debe incluir al menos un número."
+    if not any(c in ESPECIALES for c in clave):
+        return "La contraseña debe incluir al menos un carácter especial (!@#$%^&* etc.)."
+    return ""
+
+
+# --- Google Authenticator (TOTP, RFC 6238) ---
+
+TOTP_EMISOR = "Rookie Makers 3D Cajas"
+TOTP_PASO = 30
+TOTP_FALLOS_MAX = 5
+TOTP_BLOQUEO = 15 * 60
+
+
+def _archivo_clave() -> Path:
+    base = os.environ.get("LOCALAPPDATA")
+    carpeta = Path(base) / "RookieERP" if base else Path.home() / ".rookie-erp"
+    return carpeta / "cajas-venta-totp.key"
+
+
+# Fuera de data/: una copia de los datos no basta para leer los secretos.
+CLAVE_FILE = _archivo_clave()
+
+
+def _cifrador():
+    from cryptography.fernet import Fernet
+
+    clave = (os.environ.get("CAJAS_VENTA_TOTP_KEY") or "").strip().encode("ascii")
+    if not clave:
+        CLAVE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(CLAVE_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            pass
+        else:
+            with os.fdopen(fd, "wb") as out:
+                out.write(Fernet.generate_key())
+        clave = CLAVE_FILE.read_bytes().strip()
+    return Fernet(clave)
+
+
+def cifrar_totp(secreto: str) -> str:
+    return "enc:" + _cifrador().encrypt(secreto.encode("ascii")).decode("ascii")
+
+
+def abrir_totp(guardado) -> str:
+    """Devuelve el secreto, o vacío si no hay o si se cifró con otra clave."""
+    from cryptography.fernet import InvalidToken
+
+    if not isinstance(guardado, str) or not guardado.startswith("enc:"):
+        return ""
+    try:
+        return _cifrador().decrypt(guardado[4:].encode("ascii")).decode("ascii")
+    except InvalidToken:
+        return ""
+
+
+def codigo_totp(secreto: str, paso: int) -> str:
+    digest = hmac.new(base64.b32decode(secreto), paso.to_bytes(8, "big"), hashlib.sha1).digest()
+    inicio = digest[-1] & 15
+    numero = int.from_bytes(digest[inicio:inicio + 4], "big") & 0x7FFFFFFF
+    return f"{numero % 1_000_000:06d}"
+
+
+def paso_valido(secreto: str, codigo: str, ultimo: int) -> int | None:
+    """Acepta el paso actual y uno de margen. Un paso ya usado, o anterior, no vuelve a servir."""
+    actual = int(time.time()) // TOTP_PASO
+    for paso in (actual, actual - 1, actual + 1):
+        if paso > ultimo and hmac.compare_digest(codigo_totp(secreto, paso), codigo):
+            return paso
+    return None
+
+
+# --- Usos: cada diseño distinto que se exporta gasta uno ---
+
+SIN_USOS = "Ya no te quedan usos. Contacta a Rookie Makers 3D para que te habilite más."
+
+
+def usos_de(perfil: dict) -> dict:
+    dados = int(perfil.get("usos_dados") or 0)
+    gastados = int(perfil.get("usos_gastados") or 0)
+    return {"dados": dados, "gastados": gastados, "restantes": max(0, dados - gastados)}
+
+
+def cerrar_sesiones(data: dict, perfil_id: str) -> None:
+    data["sesiones"] = {
+        token: ses
+        for token, ses in (data.get("sesiones") or {}).items()
+        if not (isinstance(ses, dict) and ses.get("perfil_id") == perfil_id)
+    }
 
 
 def empty_transfer() -> dict:
@@ -124,6 +235,14 @@ def save_store(data: dict) -> None:
 
 def public_design(data: dict, design: dict) -> dict:
     perfil = next((p for p in data["perfiles"] if p["id"] == design["perfil_id"]), None)
+    if not PAGOS_EN_APP:
+        return {
+            "id": design["id"],
+            "titulo": design["titulo"],
+            "perfil_nombre": (perfil or {}).get("nombre") or "",
+            "descargado": any(e.get("diseno_id") == design["id"] for e in (perfil or {}).get("exportaciones") or []),
+            "usos": usos_de(perfil or {}),
+        }
     return {
         "id": design["id"],
         "titulo": design["titulo"],
@@ -138,6 +257,7 @@ def public_design(data: dict, design: dict) -> dict:
 
 
 SESION_HORAS = 12
+PRIMER_ACCESO_HORAS = 0.5
 INTENTOS_MAX = 8
 INTENTOS_VENTANA = 60
 _intentos: dict[str, list[float]] = {}
@@ -148,7 +268,8 @@ def _ahora() -> float:
 
 
 def sesion_nueva(tipo: str, perfil_id: str | None = None) -> dict:
-    ses = {"tipo": tipo, "expira": _ahora() + SESION_HORAS * 3600}
+    horas = PRIMER_ACCESO_HORAS if tipo == "primer_acceso" else SESION_HORAS
+    ses = {"tipo": tipo, "expira": _ahora() + horas * 3600}
     if perfil_id:
         ses["perfil_id"] = perfil_id
     return ses
@@ -278,21 +399,33 @@ class Handler(SimpleHTTPRequestHandler):
     def handle_api(self, method: str, path: str) -> None:
         path = unquote(path)
         body = self.read_json() if method in ("POST", "PUT") else {}
+        self.guardar_fallo = False
         try:
             with bloqueo_tienda():
                 data = load_store()
                 result, code = self.route(method, path, body, data)
-                if code < 400:
+                # Se guarda antes de responder: si falla, el cliente recibe un error y no una autorización.
+                if code < 400 or self.guardar_fallo:
                     save_store(data)
             self.send_json(code, result)
         except Exception:
             self.send_json(500, {"error": "Error interno."})
 
     def route(self, method: str, path: str, body: dict, data: dict):
-        if method == "POST" and path == "/api/salir":
-            return self.salir(data)
         if path.rstrip("/") == "/api/perfil/crear":
             return {"error": "El registro público está desactivado."}, 403
+        if path == "/api/perfil/primer-acceso":
+            if method == "GET":
+                return self.ver_primer_acceso(data)
+            if method == "POST":
+                return self.completar_primer_acceso(body, data)
+        ses = find_session(data, self.bearer())
+        if ses and ses.get("tipo") == "primer_acceso" and path != "/api/perfil/entrar":
+            return {"error": "Primero termina tu primer acceso.", "codigo": "PRIMER_ACCESO"}, 403
+        if method == "POST" and path == "/api/salir":
+            return self.salir(data)
+        if not PAGOS_EN_APP and self.es_ruta_de_pago(path):
+            return {"error": "Los pagos ya no se manejan en esta app."}, 410
         if method == "POST" and path == "/api/dueno/perfiles":
             return self.crear_perfil(body, data)
         if method == "POST" and path == "/api/perfil/entrar":
@@ -303,6 +436,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.crear_diseno(body, data)
         if method == "GET" and path.startswith("/api/disenos/") and path.count("/") == 3:
             return self.ver_diseno(path.split("/")[3], data)
+        if method == "POST" and path.endswith("/exportar") and path.startswith("/api/disenos/") and path.count("/") == 4:
+            return self.exportar_diseno(path.split("/")[3], body, data)
         if method == "POST" and path.endswith("/oferta") and path.startswith("/api/disenos/"):
             return self.aplicar_oferta(path.split("/")[3], body, data)
         if method == "POST" and path.endswith("/pago") and path.startswith("/api/disenos/"):
@@ -326,6 +461,13 @@ class Handler(SimpleHTTPRequestHandler):
             return self.marcar_pagado(design_id, data)
         return {"error": "No encontrado."}, 404
 
+    @staticmethod
+    def es_ruta_de_pago(path: str) -> bool:
+        path = path.rstrip("/")
+        if path.startswith("/api/disenos/"):
+            return path.endswith("/oferta") or path.endswith("/pago")
+        return path.startswith(("/api/dueno/pagos", "/api/dueno/ofertas", "/api/dueno/transferencia"))
+
     def crear_perfil(self, body, data):
         if not self.dueno_ok(data):
             return {"error": "Solo el dueño puede crear perfiles de clientes."}, 403
@@ -346,6 +488,7 @@ class Handler(SimpleHTTPRequestHandler):
             "salt": salt,
             "clave_hash": hash_secret(clave, salt),
             "creado": now_iso(),
+            "primer_acceso": True,
         }
         data["perfiles"].append(perfil)
         return {"ok": True, "perfil": {"id": perfil["id"], "nombre": perfil["nombre"], "correo": perfil["correo"]}}, 201
@@ -363,6 +506,83 @@ class Handler(SimpleHTTPRequestHandler):
         if perfil.get("activo") is False:
             return {"error": "Esta cuenta está desactivada. Contacta a Rookie Makers 3D."}, 403
         token = secrets.token_hex(24)
+        if perfil.get("primer_acceso"):
+            data["sesiones"][token] = sesion_nueva("primer_acceso", perfil["id"])
+            return {"primer_acceso": True, "token": token, "nombre": perfil["nombre"]}, 200
+        data["sesiones"][token] = sesion_nueva("cliente", perfil["id"])
+        return {"token": token, "nombre": perfil["nombre"]}, 200
+
+    def perfil_primer_acceso(self, data):
+        ses = find_session(data, self.bearer())
+        if not ses or ses.get("tipo") != "primer_acceso":
+            return None
+        return next(
+            (
+                p for p in data["perfiles"]
+                if p["id"] == ses.get("perfil_id") and p.get("activo") is not False and p.get("primer_acceso")
+            ),
+            None,
+        )
+
+    def ver_primer_acceso(self, data):
+        perfil = self.perfil_primer_acceso(data)
+        if not perfil:
+            return {"error": "Vuelve a entrar con tu contraseña temporal."}, 401
+        # El mismo secreto hasta terminar: así sirve el código que ya escaneó si recarga la página.
+        secreto = abrir_totp(perfil.get("totp_secreto"))
+        if not secreto:
+            secreto = base64.b32encode(secrets.token_bytes(20)).decode("ascii")
+            perfil["totp_secreto"] = cifrar_totp(secreto)
+            perfil.pop("totp_ultimo", None)
+        etiqueta = quote(f"{TOTP_EMISOR}:{perfil['correo']}")
+        datos = urlencode({"secret": secreto, "issuer": TOTP_EMISOR}, quote_via=quote)
+        return {
+            "nombre": perfil["nombre"],
+            "correo": perfil["correo"],
+            "clave_manual": secreto,
+            "otpauth": f"otpauth://totp/{etiqueta}?{datos}",
+        }, 200
+
+    def completar_primer_acceso(self, body, data):
+        perfil = self.perfil_primer_acceso(data)
+        if not perfil:
+            return {"error": "Vuelve a entrar con tu contraseña temporal."}, 401
+        if float(perfil.get("totp_bloqueado_hasta") or 0) > _ahora():
+            return {"error": "Demasiados códigos incorrectos. Espera 15 minutos y vuelve a intentarlo."}, 429
+        secreto = abrir_totp(perfil.get("totp_secreto"))
+        if not secreto:
+            return {"error": "Vuelve a cargar la página para vincular Google Authenticator."}, 409
+        # La contraseña se revisa antes: un error ahí no gasta el código ni cuenta como intento.
+        clave = body.get("clave_nueva")
+        clave = clave if isinstance(clave, str) else ""
+        error = validar_clave(clave)
+        if error:
+            return {"error": error}, 400
+        if hmac.compare_digest(perfil["clave_hash"], hash_secret(clave, perfil["salt"])):
+            return {"error": "La contraseña nueva debe ser distinta de la temporal."}, 400
+        codigo = re.sub(r"\s", "", str(body.get("codigo") or ""))
+        if not re.fullmatch(r"[0-9]{6}", codigo):
+            return {"error": "Escribe el código de 6 números de Google Authenticator."}, 400
+        paso = paso_valido(secreto, codigo, int(perfil.get("totp_ultimo") or 0))
+        if paso is None:
+            self.guardar_fallo = True
+            fallos = int(perfil.get("totp_fallos") or 0) + 1
+            if fallos >= TOTP_FALLOS_MAX:
+                perfil["totp_fallos"] = 0
+                perfil["totp_bloqueado_hasta"] = _ahora() + TOTP_BLOQUEO
+                return {"error": "Demasiados códigos incorrectos. Espera 15 minutos y vuelve a intentarlo."}, 429
+            perfil["totp_fallos"] = fallos
+            return {"error": "El código no es correcto o ya venció. Escribe el que aparece ahora en la app."}, 400
+        salt = secrets.token_hex(16)
+        perfil["salt"] = salt
+        perfil["clave_hash"] = hash_secret(clave, salt)
+        perfil["totp_ultimo"] = paso
+        perfil["primer_acceso"] = False
+        perfil["primer_acceso_completado"] = now_iso()
+        perfil.pop("totp_fallos", None)
+        perfil.pop("totp_bloqueado_hasta", None)
+        cerrar_sesiones(data, perfil["id"])
+        token = secrets.token_hex(24)
         data["sesiones"][token] = sesion_nueva("cliente", perfil["id"])
         return {"token": token, "nombre": perfil["nombre"]}, 200
 
@@ -377,7 +597,10 @@ class Handler(SimpleHTTPRequestHandler):
         if not ses or ses.get("tipo") != "cliente":
             return None
         return next(
-            (p for p in data["perfiles"] if p["id"] == ses.get("perfil_id") and p.get("activo") is not False),
+            (
+                p for p in data["perfiles"]
+                if p["id"] == ses.get("perfil_id") and p.get("activo") is not False and not p.get("primer_acceso")
+            ),
             None,
         )
 
@@ -390,6 +613,13 @@ class Handler(SimpleHTTPRequestHandler):
         if not perfil:
             return {"error": "Entra con tu perfil."}, 401
         disenos = [public_design(data, d) for d in data["disenos"] if d["perfil_id"] == perfil["id"]]
+        if not PAGOS_EN_APP:
+            return {
+                "nombre": perfil["nombre"],
+                "correo": perfil["correo"],
+                "usos": usos_de(perfil),
+                "disenos": disenos,
+            }, 200
         return {
             "nombre": perfil["nombre"],
             "correo": perfil["correo"],
@@ -429,6 +659,37 @@ class Handler(SimpleHTTPRequestHandler):
         if err:
             return err
         return public_design(data, design), 200
+
+    def exportar_diseno(self, design_id, body, data):
+        """Autoriza descargar el PDF. Todo ocurre dentro del bloqueo de la tienda, así que un uso no se gasta dos veces."""
+        perfil, design, err = self.propio_diseno(design_id, data)
+        if err:
+            return err
+        huella = body.get("huella")
+        if not isinstance(huella, str) or not re.fullmatch(r"[0-9a-f]{64}", huella):
+            return {"error": "No se pudo identificar el diseño. Recarga la página."}, 400
+        exportaciones = perfil.setdefault("exportaciones", [])
+        # Repetir una descarga, o reintentar tras un corte, no gasta otro uso.
+        if any(e.get("huella") == huella for e in exportaciones):
+            return {"autorizado": True, "gastado": False, "usos": usos_de(perfil)}, 200
+        registro = {"huella": huella, "diseno_id": design["id"], "fecha": now_iso()}
+        # Un pago confirmado antes de los usos conserva su descarga: la primera versión que exporte queda incluida.
+        if design.get("estado") == "pagado" and not any(
+            e.get("diseno_id") == design["id"] and e.get("pago_anterior") for e in exportaciones
+        ):
+            if body.get("acepta_uso") is not True:
+                return {
+                    "autorizado": False, "requiere_confirmacion": True, "incluido": True, "usos": usos_de(perfil),
+                }, 200
+            exportaciones.append({**registro, "pago_anterior": True})
+            return {"autorizado": True, "gastado": False, "usos": usos_de(perfil)}, 200
+        if usos_de(perfil)["restantes"] < 1:
+            return {"error": SIN_USOS, "codigo": "SIN_USOS", "usos": usos_de(perfil)}, 403
+        if body.get("acepta_uso") is not True:
+            return {"autorizado": False, "requiere_confirmacion": True, "usos": usos_de(perfil)}, 200
+        perfil["usos_gastados"] = int(perfil.get("usos_gastados") or 0) + 1
+        exportaciones.append(registro)
+        return {"autorizado": True, "gastado": True, "usos": usos_de(perfil)}, 200
 
     def aplicar_oferta(self, design_id, body, data):
         _, design, err = self.propio_diseno(design_id, data)
@@ -529,7 +790,8 @@ class Handler(SimpleHTTPRequestHandler):
             "transferencia": data.get("transferencia") or empty_transfer(),
             "transferencia_pendiente": transfer_pending(data),
             "ofertas": data.get("ofertas") or [],
-            "pagos": pagos,
+            "pagos": pagos if PAGOS_EN_APP else [],
+            "pagos_en_app": PAGOS_EN_APP,
             "perfiles": [
                 {"id": p["id"], "nombre": p.get("nombre") or "", "correo": p.get("correo") or ""}
                 for p in data["perfiles"]
@@ -583,6 +845,11 @@ def main():
     DATA_DIR.mkdir(exist_ok=True)
     with bloqueo_tienda():
         load_store()
+    try:
+        import cryptography  # noqa: F401
+    except ImportError:
+        print("AVISO: falta 'cryptography'. Los clientes nuevos no podrán terminar su primer acceso.")
+        print("       Instálalo con: python -m pip install -r requirements.txt")
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print("Cajas para vender en http://%s:%s/" % (HOST, PORT))
     print("Solo en esta PC. No publicar.")

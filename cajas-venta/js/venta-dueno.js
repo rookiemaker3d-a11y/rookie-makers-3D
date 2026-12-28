@@ -34,6 +34,7 @@
       li.textContent = p.nombre + " · " + p.correo;
       clientes.appendChild(li);
     });
+    show("seccionesPagos", !!data.pagos_en_app);
     ["banco", "titular", "cuenta", "clabe", "telefono", "instrucciones"].forEach(function (k) {
       document.getElementById(k).value = data.transferencia[k] || "";
     });

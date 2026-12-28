@@ -246,7 +246,7 @@
       if (data.name) state.art.name = data.name;
       if (data.number) state.art.number = data.number;
       if (data.backText) state.art.backText = data.backText;
-      if (data.warning) state.art.warning = data.warning;
+      if (typeof data.warning === "string") state.art.warning = data.warning;
       if (data.character2Name) state.art.character2Name = data.character2Name;
       if (data.principalColor) state.art.principalColor = data.principalColor;
       if (data.marcoColor) state.art.marcoColor = data.marcoColor;
@@ -892,6 +892,36 @@
     }
   }
 
+  /* Todo lo que cambia el PDF, y nada más: con esto se reconoce un diseño que ya se descargó. */
+  function contenidoDelPdf() {
+    const art = state.art;
+    const ajustes = {};
+    [art.transforms || {}, art.faceAdjust || {}].forEach(function (grupo, i) {
+      Object.keys(grupo).sort().forEach(function (key) {
+        const t = grupo[key] || {};
+        const valores = [Number(t.x) || 0, Number(t.y) || 0, Number(t.zoom) || 1];
+        if (valores[0] || valores[1] || valores[2] !== 1) ajustes[(i ? "cara:" : "general:") + key] = valores;
+      });
+    });
+    const caras = {};
+    Object.keys(art.faceImages || {}).sort().forEach(function (key) {
+      if (art.faceImages[key]) caras[key] = imageSrc(art.faceImages[key]);
+    });
+    return JSON.stringify({
+      version: 1,
+      medidas: Object.keys(layout.params).sort().map(function (key) {
+        return [key, layout.params[key]];
+      }),
+      textos: [art.name, art.number, art.backText, art.warning, art.character2Name].map(function (t) {
+        return t || "";
+      }),
+      colores: [art.principalColor, art.marcoColor, art.franjaColor, art.baseColor],
+      ajustes: ajustes,
+      imagenes: [art.character, art.character2, art.bgLeft, art.logoBox, art.logoBrand].map(imageSrc),
+      caras: caras,
+    });
+  }
+
   async function exportPdf() {
     ["exportPdfBtn", "exportPdfBtnPanel", "exportPdfBtnBar"].forEach(function (id) {
       if ($(id)) $(id).disabled = true;
@@ -905,6 +935,7 @@
         images: state.imageEls,
         pageKey: "carta",
         orientation: "auto",
+        contenido: contenidoDelPdf(),
       });
       setStatus(
         "PDF listo: " +
@@ -915,7 +946,7 @@
       );
       window.__lastPdfExport = result;
     } catch (err) {
-      console.error(err);
+      if (!err || (err.code !== "CANCELADO" && err.code !== "SIN_USOS")) console.error(err);
       setStatus(err && err.message ? err.message : "No se pudo exportar el PDF.");
     }
     ["exportPdfBtn", "exportPdfBtnPanel", "exportPdfBtnBar"].forEach(function (id) {

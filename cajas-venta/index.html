@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Cajas para vender</title>
-  <link rel="stylesheet" href="css/venta.css?v=venta2" />
+  <link rel="stylesheet" href="css/venta.css?v=venta4" />
   <script src="js/venta-base.js?v=venta2"></script>
   <script src="js/venta-tema.js?v=venta2"></script>
+  <script src="vendor/qrcode.js"></script>
 </head>
 <body class="venta-tienda">
   <main class="tienda">
@@ -14,7 +15,7 @@
       <h1>Cajas para vender</h1>
       <button class="btn" id="ventaTemaBtn" type="button">Modo claro</button>
     </div>
-    <p class="lead">Entra con tu cuenta, diseña la caja y paga <strong>15</strong> por diseño, con ofertas si el dueño las publica. El pago es solo por transferencia.</p>
+    <p class="lead">Entra con tu cuenta, diseña la caja y descarga el PDF listo para imprimir.</p>
     <p class="aviso" id="avisoStaff" hidden>Hay una sesión del ERP en este navegador. Esa sesión no abre esta app. Entra con tu perfil de cliente.</p>
 
     <section class="tarjeta" id="seccionEntrar">
@@ -33,10 +34,49 @@
       </form>
     </section>
 
+    <section class="tarjeta" id="seccionPrimerAcceso" hidden>
+      <h2>Tu primer acceso</h2>
+      <p>Hola, <strong id="primerNombre"></strong>. Solo esta vez, vincula Google Authenticator y elige tu propia contraseña. Después entrarás con tu correo y tu contraseña nueva.</p>
+      <form id="formPrimerAcceso">
+        <h3 class="paso">1. Vincula Google Authenticator</h3>
+        <p>Instala la app Google Authenticator en tu celular, toca <strong>+</strong> y escanea este código.</p>
+        <div class="vincular">
+          <img id="primerQr" class="qr" alt="Código QR para Google Authenticator" width="200" height="200" />
+          <div class="vincular-manual">
+            <p>¿No puedes escanearlo? Elige «Ingresar clave de configuración» y escribe esta clave:</p>
+            <code class="clave-manual" id="primerClaveManual"></code>
+            <p><a id="primerEnlace" href="#">Abrir en la app de este celular</a></p>
+          </div>
+        </div>
+        <h3 class="paso">2. Elige tu contraseña nueva</h3>
+        <p class="ayuda" id="primerReglas">Mínimo 12 caracteres, con mayúscula, minúscula, número y un símbolo como ! @ # $. Debe ser distinta de la temporal.</p>
+        <div class="campo">
+          <label for="primerClave">Contraseña nueva</label>
+          <input id="primerClave" type="password" minlength="12" maxlength="128" autocomplete="new-password" aria-describedby="primerReglas" required />
+        </div>
+        <div class="campo">
+          <label for="primerConfirmar">Repite la contraseña nueva</label>
+          <input id="primerConfirmar" type="password" minlength="12" maxlength="128" autocomplete="new-password" required />
+        </div>
+        <h3 class="paso">3. Escribe el código de la app</h3>
+        <div class="campo">
+          <label for="primerCodigo">Código de 6 números</label>
+          <input id="primerCodigo" class="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required />
+        </div>
+        <p class="error" id="primerError" role="alert" hidden></p>
+        <div class="fila">
+          <button class="btn btn-accent" id="primerGuardar" type="submit">Guardar y entrar</button>
+          <button class="btn" id="primerCancelar" type="button">Cancelar</button>
+        </div>
+      </form>
+    </section>
+
     <section class="tarjeta" id="seccionPerfil" hidden>
       <h2>Tu perfil</h2>
       <p id="perfilResumen"></p>
-      <p>Precio por diseño de caja: <strong id="precioLista">15</strong></p>
+      <p id="usosResumen"></p>
+      <p class="aviso" id="usosAviso" hidden>Ya no te quedan usos. Puedes ver y editar tus diseños. Contacta a Rookie Makers 3D para que te habilite más.</p>
+      <p id="filaPrecio" hidden>Precio por diseño de caja: <strong id="precioLista">15</strong></p>
       <div class="fila">
         <button class="btn btn-accent" id="nuevoDiseno" type="button">Empezar un diseño</button>
         <button class="btn" id="salirBtn" type="button">Salir</button>
@@ -47,6 +87,6 @@
 
     <p class="pie">Esta app es para clientes. El personal usa Cajas Funko en el ERP.</p>
   </main>
-  <script src="js/venta.js?v=venta3"></script>
+  <script src="js/venta.js?v=venta4"></script>
 </body>
 </html>

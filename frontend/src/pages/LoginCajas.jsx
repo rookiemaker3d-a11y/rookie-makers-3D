@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 
 const TOKEN_KEY = 'cajas-venta-token'
+const PRIMER_ACCESO_KEY = 'cajas-venta-primer-acceso'
 
 async function cajasApi(path, body) {
   const res = await fetch(`/cajas-venta-api${path}`, {
@@ -32,7 +33,14 @@ export default function LoginCajas() {
     setLoading(true)
     try {
       const data = await cajasApi('/perfil/entrar', { correo, clave })
-      localStorage.setItem(TOKEN_KEY, data.token)
+      if (data.primer_acceso) {
+        // La app de cajas muestra el paso único de Google Authenticator y contraseña nueva.
+        localStorage.removeItem(TOKEN_KEY)
+        sessionStorage.setItem(PRIMER_ACCESO_KEY, data.token)
+      } else {
+        sessionStorage.removeItem(PRIMER_ACCESO_KEY)
+        localStorage.setItem(TOKEN_KEY, data.token)
+      }
       window.location.replace('/cajas-venta/')
     } catch (err) {
       setError(err.message || 'No se pudo entrar a cajas.')

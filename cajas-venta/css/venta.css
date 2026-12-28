@@ -62,11 +62,19 @@ html[data-venta-theme="claro"] {
   color: var(--venta-ink);
 }
 .venta-msg { color: var(--venta-accent-2); }
-.venta-bloqueado #exportPdfBtn,
-.venta-bloqueado #exportPdfBtnPanel,
-.venta-bloqueado #exportPdfBtnBar {
-  opacity: 0.7;
+.venta-dialogo {
+  max-width: 440px;
+  width: calc(100% - 32px);
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--venta-line);
+  border-radius: 14px;
+  background: var(--venta-panel);
+  color: var(--venta-ink);
 }
+.venta-dialogo::backdrop { background: rgba(0, 0, 0, 0.6); }
+.venta-dialogo h2 { margin: 0 0 10px; font-size: 1.1rem; }
+.venta-dialogo p { margin: 0 0 16px; line-height: 1.5; }
 
 body.venta-tienda {
   min-height: 100%;
@@ -184,3 +192,21 @@ html[data-venta-theme="claro"] body.venta-editor .stage,
 html[data-venta-theme="claro"] body.venta-editor .view {
   background: #efe6d8;
 }
+
+.tarjeta .paso { margin: 22px 0 8px; font-size: 1rem; }
+.tarjeta .ayuda { color: var(--venta-muted); font-size: 0.9rem; }
+.vincular { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.vincular-manual { flex: 1 1 220px; min-width: 0; }
+.vincular-manual a { color: var(--venta-accent-2); }
+.qr { background: #ffffff; border-radius: 10px; image-rendering: pixelated; }
+.clave-manual {
+  display: block;
+  padding: 10px 12px;
+  border: 1px solid var(--venta-line);
+  border-radius: 8px;
+  background: var(--venta-input);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.campo .codigo { max-width: 11rem; font-size: 1.2rem; letter-spacing: 0.15em; }

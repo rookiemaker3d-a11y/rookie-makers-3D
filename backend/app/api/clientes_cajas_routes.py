@@ -25,6 +25,9 @@ router = APIRouter(
 
 _LOCK = threading.Lock()
 _APP_DIR = Path(__file__).resolve().parents[3] / "cajas-venta"
+# Los pagos se hacen fuera del ERP. Debe coincidir con PAGOS_EN_APP de cajas-venta/servidor.py.
+PAGOS_EN_APP = False
+USOS_MAX = 10_000
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -110,23 +113,21 @@ def _now() -> str:
 
 
 def _public(data: dict, p: dict) -> dict:
-    designs = [
-        {
-            "id": d.get("id"),
-            "titulo": d.get("titulo") or "",
-            "estado": d.get("estado") or "",
-            "precio": d.get("precio"),
-        }
-        for d in data["disenos"]
-        if d.get("perfil_id") == p.get("id")
-    ]
+    """Datos de la cuenta y cantidades. Nunca incluye los diseños del cliente."""
+    dados = int(p.get("usos_dados") or 0)
+    gastados = int(p.get("usos_gastados") or 0)
     return {
         "id": p["id"],
         "nombre": p.get("nombre") or "",
         "correo": p.get("correo") or "",
         "creado": p.get("creado"),
         "activo": p.get("activo") is not False,
-        "disenos": designs,
+        "primer_acceso_pendiente": bool(p.get("primer_acceso")),
+        "usos": {"dados": dados, "gastados": gastados, "restantes": max(0, dados - gastados)},
+        "historial": [
+            {k: h.get(k) for k in ("fecha", "por", "cambio", "restantes")}
+            for h in reversed(p.get("usos_historial") or [])
+        ],
     }
 
 
@@ -171,13 +172,19 @@ def _password(value) -> dict:
     return {"salt": salt, "clave_hash": digest}
 
 
+def _exigir_primer_acceso(p: dict) -> None:
+    """La contraseña que pone el administrador es temporal: el cliente vincula otra vez su Google Authenticator."""
+    p["primer_acceso"] = True
+    for key in ("totp_secreto", "totp_ultimo", "totp_fallos", "totp_bloqueado_hasta", "primer_acceso_completado"):
+        p.pop(key, None)
+
+
 def _close_sessions(data: dict, customer_id: str) -> None:
     data["sesiones"] = {
         token: session
         for token, session in (data.get("sesiones") or {}).items()
         if not (
             isinstance(session, dict)
-            and session.get("tipo") == "cliente"
             and session.get("perfil_id") == customer_id
         )
     }
@@ -200,6 +207,7 @@ def crear(body: dict = Body(...)):
             **_password(body.get("clave")),
             "creado": _now(),
         }
+        _exigir_primer_acceso(p)
         data["perfiles"].append(p)
         return _public(data, p)
 
@@ -219,6 +227,7 @@ def cambiar_contrasena(customer_id: str, body: dict = Body(...)):
     with _store(write=True) as data:
         p = _find(data, customer_id)
         p.update(_password(body.get("clave")))
+        _exigir_primer_acceso(p)
         _close_sessions(data, customer_id)
         return _public(data, p)
 
@@ -236,8 +245,43 @@ def cambiar_activo(customer_id: str, body: dict = Body(...)):
         return _public(data, p)
 
 
+@router.post("/{customer_id}/usos")
+def ajustar_usos(customer_id: str, body: dict = Body(...), user=Depends(require_admin)):
+    """Suma usos, o los quita con un número negativo. El saldo nunca baja de cero."""
+    cambio = body.get("cambio")
+    if isinstance(cambio, bool) or not isinstance(cambio, int) or cambio == 0 or abs(cambio) > USOS_MAX:
+        raise HTTPException(400, f"Escribe una cantidad entera de 1 a {USOS_MAX}.")
+    operacion = body.get("operacion")
+    if operacion is not None and (not isinstance(operacion, str) or not 8 <= len(operacion) <= 64):
+        raise HTTPException(400, "La operación no es válida.")
+    with _store(write=True) as data:
+        p = _find(data, customer_id)
+        historial = p.setdefault("usos_historial", [])
+        # El mismo clic enviado dos veces no suma dos veces.
+        if operacion and any(h.get("operacion") == operacion for h in historial):
+            return _public(data, p)
+        dados = int(p.get("usos_dados") or 0)
+        restantes = dados - int(p.get("usos_gastados") or 0)
+        if restantes + cambio < 0:
+            raise HTTPException(409, f"Solo le quedan {max(0, restantes)} usos. No puedes quitar más.")
+        if dados + cambio > USOS_MAX * 100:
+            raise HTTPException(400, "La cantidad es demasiado grande.")
+        p["usos_dados"] = dados + cambio
+        historial.append({
+            "fecha": _now(),
+            "por": getattr(user, "nombre", None) or getattr(user, "email", None) or "Administrador",
+            "por_id": getattr(user, "id", None),
+            "cambio": cambio,
+            "restantes": restantes + cambio,
+            "operacion": operacion,
+        })
+        return _public(data, p)
+
+
 @router.post("/{customer_id}/disenos/{design_id}/recibido")
 def confirmar_pago(customer_id: str, design_id: str):
+    if not PAGOS_EN_APP:
+        raise HTTPException(410, "Los pagos ya no se confirman aquí. Usa los usos del cliente.")
     with _store(write=True) as data:
         p = _find(data, customer_id)
         d = next(

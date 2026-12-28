@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { Card } from './ui'
@@ -9,16 +9,22 @@ const primaryClass = 'inline-flex items-center justify-center gap-2 px-3 py-2 ro
 
 const emptyForm = { nombre: '', correo: '', clave: '', confirmar: '' }
 
-const estados = {
-  sin_pagar: 'Sin pagar',
-  pendiente_pago: 'Transferencia por confirmar',
-  pagado: 'Pagado',
-}
+const PAQUETES = [5, 10, 20]
+const USOS_MAX = 10000
 
 function fecha(iso) {
   if (!iso) return '—'
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function fechaHora(iso) {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('es-MX', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+function usosTexto(n) {
+  return `${n} ${n === 1 ? 'uso' : 'usos'}`
 }
 
 export default function ClientesCajasAdmin() {
@@ -32,7 +38,10 @@ export default function ClientesCajasAdmin() {
   const [buscar, setBuscar] = useState('')
   const [editor, setEditor] = useState(null)
   const [form, setForm] = useState(emptyForm)
-  const [disenosDe, setDisenosDe] = useState(null)
+  const [historialDe, setHistorialDe] = useState(null)
+  const [cantidades, setCantidades] = useState({})
+  // Si falla la red se repite el mismo identificador, y el servidor no suma dos veces.
+  const operacion = useRef(null)
 
   const request = useCallback(async (path = '', method = 'GET', body) => {
     const res = await api(`/clientes-cajas${path}`, {
@@ -41,7 +50,9 @@ export default function ClientesCajasAdmin() {
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
-      throw new Error(typeof data?.detail === 'string' ? data.detail : 'No se pudo completar la acción.')
+      const err = new Error(typeof data?.detail === 'string' ? data.detail : 'No se pudo completar la acción.')
+      err.rechazado = res.status < 500
+      throw err
     }
     return data
   }, [api])
@@ -93,7 +104,7 @@ export default function ClientesCajasAdmin() {
       if (tipo === 'crear') {
         const c = await request('', 'POST', { nombre: form.nombre, correo: form.correo, clave: form.clave })
         setClientes((prev) => [...prev, c])
-        setMensaje(`Cuenta creada. ${c.nombre} ya puede entrar a la app de cajas con ${c.correo}.`)
+        setMensaje(`Cuenta creada para ${c.nombre} (${c.correo}). En su primer acceso vinculará Google Authenticator y elegirá su contraseña. Dale usos para que pueda descargar sus PDF.`)
       } else if (tipo === 'editar') {
         const c = await request(`/${encodeURIComponent(cliente.id)}`, 'PATCH', { nombre: form.nombre, correo: form.correo })
         reemplazar(c)
@@ -101,7 +112,7 @@ export default function ClientesCajasAdmin() {
       } else {
         const c = await request(`/${encodeURIComponent(cliente.id)}/contrasena`, 'POST', { clave: form.clave })
         reemplazar(c)
-        setMensaje(`Contraseña actualizada para ${c.nombre}. El cliente deberá volver a iniciar sesión.`)
+        setMensaje(`Contraseña temporal guardada para ${c.nombre}. Se cerraron sus sesiones y tendrá que vincular Google Authenticator otra vez.`)
       }
       cerrar()
     } catch (err) {
@@ -128,19 +139,27 @@ export default function ClientesCajasAdmin() {
     }
   }
 
-  const confirmarPago = async (cliente, diseno) => {
-    if (!window.confirm(`¿Confirmas que recibiste la transferencia de «${diseno.titulo}»?`)) return
-    setSaving(true)
+  const cambiarUsos = async (cliente, cambio) => {
+    if (saving) return
     setError('')
     setMensaje('')
+    if (!Number.isInteger(cambio) || cambio === 0 || Math.abs(cambio) > USOS_MAX) {
+      setError(`Escribe una cantidad entera de 1 a ${USOS_MAX}.`)
+      return
+    }
+    const clave = `${cliente.id}:${cambio}`
+    if (operacion.current?.clave !== clave) {
+      operacion.current = { clave, id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}` }
+    }
+    setSaving(true)
     try {
-      const c = await request(
-        `/${encodeURIComponent(cliente.id)}/disenos/${encodeURIComponent(diseno.id)}/recibido`,
-        'POST',
-      )
+      const c = await request(`/${encodeURIComponent(cliente.id)}/usos`, 'POST', { cambio, operacion: operacion.current.id })
+      operacion.current = null
       reemplazar(c)
-      setMensaje('Transferencia confirmada. El cliente ya puede descargar su PDF.')
+      setCantidades((prev) => ({ ...prev, [cliente.id]: '' }))
+      setMensaje(`${cambio > 0 ? 'Agregaste' : 'Quitaste'} ${usosTexto(Math.abs(cambio))} a ${c.nombre}. Le quedan ${c.usos.restantes}.`)
     } catch (e) {
+      if (e.rechazado) operacion.current = null
       setError(e.message)
     } finally {
       setSaving(false)
@@ -209,11 +228,17 @@ export default function ClientesCajasAdmin() {
               )}
               {editor.tipo !== 'editar' && (
                 <>
-                  {campo('clave', 'Contraseña (mínimo 6 caracteres)', { type: 'password', minLength: 6, maxLength: 128, autoComplete: 'new-password' })}
-                  {campo('confirmar', 'Confirmar contraseña', { type: 'password', minLength: 6, maxLength: 128, autoComplete: 'new-password' })}
+                  {campo('clave', 'Contraseña temporal (mínimo 6 caracteres)', { type: 'password', minLength: 6, maxLength: 128, autoComplete: 'new-password' })}
+                  {campo('confirmar', 'Confirmar contraseña temporal', { type: 'password', minLength: 6, maxLength: 128, autoComplete: 'new-password' })}
                 </>
               )}
             </div>
+            {editor.tipo !== 'editar' && (
+              <p className="text-sm theme-text-muted">
+                {editor.tipo === 'crear' ? 'Entrégale esta contraseña al cliente.' : 'Se cerrarán sus sesiones abiertas.'}
+                {' '}Al entrar, vinculará Google Authenticator y elegirá su propia contraseña. Solo lo hace una vez.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <button type="submit" className={primaryClass} disabled={saving}>
                 {saving ? 'Guardando…' : editor.tipo === 'crear' ? 'Crear cuenta' : 'Guardar cambios'}
@@ -250,45 +275,69 @@ export default function ClientesCajasAdmin() {
                     <p className="font-semibold theme-text break-words">{c.nombre}</p>
                     <p className="text-sm theme-text-muted break-all">{c.correo}</p>
                     <p className="text-xs theme-text-muted mt-1">
-                      Cuenta creada: {fecha(c.creado)} · {c.disenos.length} {c.disenos.length === 1 ? 'diseño' : 'diseños'}
+                      Cuenta creada: {fecha(c.creado)}
+                      {c.primer_acceso_pendiente && ' · Falta que complete su primer acceso'}
                     </p>
                   </div>
                   <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${c.activo ? 'bg-emerald-500/15' : 'bg-red-500/15'} theme-text`}>
                     {c.activo ? 'Activa' : 'Desactivada'}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mt-3">
+                <dl className="grid grid-cols-3 gap-2 mt-3 max-w-md">
+                  {[['Dados', c.usos.dados], ['Gastados', c.usos.gastados], ['Quedan', c.usos.restantes]].map(([label, valor]) => (
+                    <div key={label} className="rounded-lg border theme-border px-3 py-2">
+                      <dt className="text-xs theme-text-muted">{label}</dt>
+                      <dd className="text-xl font-semibold theme-text">{valor}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="flex flex-wrap items-end gap-2 mt-3">
+                  {PAQUETES.map((n) => (
+                    <button key={n} type="button" className={buttonClass} disabled={saving} onClick={() => cambiarUsos(c, n)}>
+                      +{n} usos
+                    </button>
+                  ))}
+                  <div className="w-28">
+                    <label htmlFor={`usos-${c.id}`} className="block text-xs theme-text-muted mb-1">Otra cantidad</label>
+                    <input
+                      id={`usos-${c.id}`}
+                      type="number"
+                      min="1"
+                      max={USOS_MAX}
+                      step="1"
+                      className={inputClass}
+                      value={cantidades[c.id] || ''}
+                      onChange={(e) => setCantidades((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                    />
+                  </div>
+                  <button type="button" className={buttonClass} disabled={saving || !cantidades[c.id]} onClick={() => cambiarUsos(c, Number(cantidades[c.id]))}>Agregar</button>
+                  <button type="button" className={buttonClass} disabled={saving || !cantidades[c.id]} onClick={() => cambiarUsos(c, -Number(cantidades[c.id]))}>Quitar</button>
+                </div>
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mt-3 pt-3 border-t theme-border">
                   <button type="button" className={buttonClass} disabled={saving} onClick={() => abrir('editar', c)}>Editar datos</button>
                   <button type="button" className={buttonClass} disabled={saving} onClick={() => abrir('contrasena', c)}>Cambiar contraseña</button>
                   <button
                     type="button"
                     className={buttonClass}
-                    aria-expanded={disenosDe === c.id}
-                    onClick={() => setDisenosDe(disenosDe === c.id ? null : c.id)}
+                    aria-expanded={historialDe === c.id}
+                    onClick={() => setHistorialDe(historialDe === c.id ? null : c.id)}
                   >
-                    {disenosDe === c.id ? 'Ocultar diseños' : 'Ver diseños'}
+                    {historialDe === c.id ? 'Ocultar historial' : 'Ver historial'}
                   </button>
                   <button type="button" className={buttonClass} disabled={saving} onClick={() => cambiarActivo(c)}>
                     {c.activo ? 'Desactivar cuenta' : 'Activar cuenta'}
                   </button>
                 </div>
-                {disenosDe === c.id && (
+                {historialDe === c.id && (
                   <div className="mt-3 pt-3 border-t theme-border">
-                    {c.disenos.length === 0 ? (
-                      <p className="text-sm theme-text-muted">Este cliente todavía no tiene diseños.</p>
+                    {c.historial.length === 0 ? (
+                      <p className="text-sm theme-text-muted">Todavía no le has dado usos.</p>
                     ) : (
                       <ul className="space-y-2">
-                        {c.disenos.map((d) => (
-                          <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 text-sm theme-text">
-                            <span className="break-words min-w-0">
-                              <strong className="font-medium">{d.titulo}</strong>
-                              <span className="theme-text-muted"> · ${d.precio} · {estados[d.estado] || d.estado}</span>
-                            </span>
-                            {d.estado !== 'pagado' && (
-                              <button type="button" className={buttonClass} disabled={saving} onClick={() => confirmarPago(c, d)}>
-                                Confirmar transferencia recibida
-                              </button>
-                            )}
+                        {c.historial.map((h, i) => (
+                          <li key={`${h.fecha}-${i}`} className="text-sm theme-text break-words">
+                            <strong className="font-medium">{h.cambio > 0 ? '+' : '−'}{usosTexto(Math.abs(h.cambio))}</strong>
+                            <span className="theme-text-muted"> · {fechaHora(h.fecha)} · {h.por} · le quedaron {h.restantes}</span>
                           </li>
                         ))}
                       </ul>

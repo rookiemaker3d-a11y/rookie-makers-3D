@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dueño — cajas para vender</title>
-  <link rel="stylesheet" href="css/venta.css?v=venta2" />
+  <link rel="stylesheet" href="css/venta.css?v=venta4" />
   <script src="js/venta-base.js?v=venta2"></script>
 </head>
 <body class="venta-tienda">
   <main class="tienda">
     <h1>Dueño</h1>
-    <p class="lead">Llena los datos de transferencia, publica ofertas y marca cuando ya recibiste el pago. Hasta que esos datos estén llenos, el cliente ve que la transferencia está pendiente.</p>
+    <p class="lead">Crea las cuentas de tus clientes. Los usos para descargar PDF se dan en el ERP, en Perfiles y suscripción → Clientes de la app de cajas.</p>
 
     <section class="tarjeta" id="seccionPinNuevo" hidden>
       <h2>Crear PIN del dueño</h2>
@@ -40,11 +40,11 @@
     <section id="panelDueno" hidden>
       <section class="tarjeta">
         <h2>Clientes</h2>
-        <p>Solo el dueño puede crear cuentas para los clientes.</p>
+        <p>Solo el dueño puede crear cuentas para los clientes. La clave es temporal: en su primer acceso, el cliente vincula Google Authenticator y elige la suya.</p>
         <form id="formCliente">
           <div class="campo"><label for="clienteNombre">Nombre</label><input id="clienteNombre" type="text" maxlength="60" required /></div>
           <div class="campo"><label for="clienteCorreo">Correo</label><input id="clienteCorreo" type="email" maxlength="80" autocomplete="off" required /></div>
-          <div class="campo"><label for="clienteClave">Clave</label><input id="clienteClave" type="password" minlength="6" maxlength="80" autocomplete="new-password" required /></div>
+          <div class="campo"><label for="clienteClave">Clave temporal</label><input id="clienteClave" type="password" minlength="6" maxlength="80" autocomplete="new-password" required /></div>
           <button class="btn btn-accent" type="submit">Crear cuenta de cliente</button>
           <p class="error" id="clienteError" hidden></p>
           <p class="ok" id="clienteOk" hidden></p>
@@ -52,6 +52,19 @@
         <ul class="lista" id="listaClientes"></ul>
       </section>
 
+      <section class="tarjeta">
+        <h2>Cambiar PIN</h2>
+        <p>Para cambiarlo hace falta el PIN actual.</p>
+        <form id="formPinCambiar">
+          <div class="campo"><label for="pinActual">PIN actual</label><input id="pinActual" type="password" required /></div>
+          <div class="campo"><label for="pinNuevoCambio">PIN nuevo</label><input id="pinNuevoCambio" type="password" minlength="4" maxlength="40" required /></div>
+          <button class="btn btn-accent" type="submit">Cambiar PIN</button>
+          <p class="error" id="pinCambiarError" hidden></p>
+          <p class="ok" id="pinCambiarOk" hidden></p>
+        </form>
+      </section>
+
+      <div id="seccionesPagos" hidden>
       <section class="tarjeta">
         <h2>Datos de transferencia</h2>
         <p class="aviso" id="transferenciaAviso">Los datos de transferencia están pendientes.</p>
@@ -64,18 +77,6 @@
           <div class="campo"><label for="instrucciones">Instrucciones</label><textarea id="instrucciones" rows="3" maxlength="400"></textarea></div>
           <button class="btn btn-accent" type="submit">Guardar datos</button>
           <p class="ok" id="transferenciaOk" hidden></p>
-        </form>
-      </section>
-
-      <section class="tarjeta">
-        <h2>Cambiar PIN</h2>
-        <p>Para cambiarlo hace falta el PIN actual.</p>
-        <form id="formPinCambiar">
-          <div class="campo"><label for="pinActual">PIN actual</label><input id="pinActual" type="password" required /></div>
-          <div class="campo"><label for="pinNuevoCambio">PIN nuevo</label><input id="pinNuevoCambio" type="password" minlength="4" maxlength="40" required /></div>
-          <button class="btn btn-accent" type="submit">Cambiar PIN</button>
-          <p class="error" id="pinCambiarError" hidden></p>
-          <p class="ok" id="pinCambiarOk" hidden></p>
         </form>
       </section>
 
@@ -95,10 +96,11 @@
         <h2>Pagos por transferencia</h2>
         <ul class="lista" id="listaPagos"></ul>
       </section>
+      </div>
     </section>
 
     <p class="pie">Página del dueño. No forma parte del acceso de clientes.</p>
   </main>
-  <script src="js/venta-dueno.js?v=venta3"></script>
+  <script src="js/venta-dueno.js?v=venta4"></script>
 </body>
 </html>
