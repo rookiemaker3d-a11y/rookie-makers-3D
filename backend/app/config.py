@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from pydantic_settings import BaseSettings
@@ -30,6 +31,7 @@ class Settings(BaseSettings):
     app_name: str = "Rookie Makers 3D ERP"
     # SQLite por defecto; para PostgreSQL: postgresql+asyncpg://user:pass@host/db (Render inyecta postgresql://)
     database_url: str = "sqlite+aiosqlite:///./rookie_erp.db"
+    local_copy_dir: str = ""
     secret_key: str = DEFAULT_SECRET_KEY
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 12  # 12 horas: alcanza una jornada y el logout lo revoca antes
@@ -97,4 +99,18 @@ def _reject_insecure_secret(secret: str) -> None:
 def get_settings() -> Settings:
     loaded = Settings()
     _reject_insecure_secret(loaded.secret_key)
+    from app.copia_local import active_copy, sqlite_path, sqlite_url
+
+    loaded.local_copy_dir = ""
+    folder = active_copy()
+    if folder is not None:
+        copy_db = (folder / "rookie_erp.db").resolve()
+        explicit = any(k.lower() == "database_url" for k in os.environ)
+        if not explicit:
+            loaded.database_url = sqlite_url(copy_db)
+        if sqlite_path(loaded.database_url) == copy_db:
+            loaded.local_copy_dir = str(folder)
+            # Una copia de prueba no debe crear cobros ni enviar mensajes reales.
+            loaded.mp_access_token = ""
+            loaded.whatsapp_access_token = ""
     return loaded

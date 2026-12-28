@@ -210,6 +210,7 @@ async def _after_phone(user: User, db: AsyncSession):
             user.email,
             "Código para entrar a Rookie Makers 3D",
             f"Hola,\n\nTu código para entrar es {code}.\nCaduca en 10 minutos.\nSi no fuiste tú, ignora este correo.\n",
+            login_code=True,
         )
         if not sent:
             raise HTTPException(status_code=503, detail="El código del teléfono es correcto. Gmail no dejó salir el correo desde rookiemaker3d@gmail.com.")

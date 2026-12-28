@@ -13,11 +13,14 @@ def _smtp_configured():
     return bool(getattr(s, "smtp_user", None) and getattr(s, "smtp_password", None))
 
 
-def send_email(to_email: str, subject: str, body_text: str, body_html: str | None = None) -> bool:
+def send_email(to_email: str, subject: str, body_text: str, body_html: str | None = None, *, login_code: bool = False) -> bool:
     """Envía un correo. to_email debe ser una dirección válida. Devuelve True si se envió."""
     if not to_email or "@" not in str(to_email):
         return False
     s = get_settings()
+    # En una copia de prueba solo se envían los códigos necesarios para iniciar sesión.
+    if getattr(s, "local_copy_dir", "") and not login_code:
+        return False
     user = (getattr(s, "smtp_user", None) or "").strip()
     password = (getattr(s, "smtp_password", None) or "").strip().strip('"').strip("'").replace(" ", "")
     host = getattr(s, "smtp_host", "smtp.gmail.com")

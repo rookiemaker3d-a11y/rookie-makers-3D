@@ -44,7 +44,8 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
-    scheduler = start_scheduler()
+    # Las copias de prueba no envían recordatorios automáticos a clientes reales.
+    scheduler = None if settings.local_copy_dir else start_scheduler()
     yield
     if scheduler:
         scheduler.shutdown(wait=False)
@@ -114,7 +115,9 @@ app.include_router(compras_router, prefix="/api")
 app.include_router(catalogo_router, prefix="/api")
 
 # Archivos estáticos subidos por admin (volumen docker recomendado)
-_assets_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "web-assets"))
+from app.copia_local import assets_override
+
+_assets_dir = assets_override() or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "web-assets"))
 os.makedirs(_assets_dir, exist_ok=True)
 app.mount("/web-assets", StaticFiles(directory=_assets_dir), name="web-assets")
 

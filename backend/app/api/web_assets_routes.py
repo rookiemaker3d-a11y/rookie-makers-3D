@@ -19,8 +19,10 @@ CLAVE_ASSETS = "web_assets"
 
 def _assets_root() -> str:
     # Persistente: montar volumen en backend/web-assets
+    from app.copia_local import assets_override
+
     here = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    root = os.path.join(here, "web-assets")
+    root = assets_override() or os.path.join(here, "web-assets")
     os.makedirs(root, exist_ok=True)
     return root
 

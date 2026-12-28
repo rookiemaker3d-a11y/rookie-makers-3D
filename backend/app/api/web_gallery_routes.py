@@ -17,8 +17,10 @@ router = APIRouter(prefix="/web-gallery", tags=["web-gallery"])
 
 
 def _gallery_root() -> str:
+    from app.copia_local import assets_override
+
     here = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    root = os.path.join(here, "web-assets", "gallery")
+    root = os.path.join(assets_override() or os.path.join(here, "web-assets"), "gallery")
     os.makedirs(root, exist_ok=True)
     return root
 
