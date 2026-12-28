@@ -26,5 +26,7 @@ fs.cpSync(landing, out, { recursive: true })
 const appDir = path.join(out, 'app')
 fs.mkdirSync(appDir, { recursive: true })
 fs.cpSync(erp, appDir, { recursive: true })
+// Vercel no puede pedir sesión: el editor del personal se sirve desde el servidor (vercel.json).
+fs.rmSync(path.join(appDir, 'cajas-funko'), { recursive: true, force: true })
 
 console.log('deploy-dist listo (landing en /, ERP en /app/).')

@@ -14,6 +14,7 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
   '.stl': 'model/stl',
   '.wasm': 'application/wasm',
   '.md': 'text/markdown; charset=utf-8',
@@ -28,8 +29,10 @@ function resolveVentaFile(urlPath) {
   if (rel === 'data' || rel.startsWith('data/') || rel.startsWith('data\\')) return null
   const nombre = rel.split(/[/\\]/).pop() || ''
   const ext = nombre.includes('.') ? nombre.slice(nombre.lastIndexOf('.')).toLowerCase() : ''
-  const permitidos = new Set(['.html', '.js', '.css', '.png', '.jpg', '.jpeg', '.svg', '.webp', '.ico'])
-  if (!permitidos.has(ext)) return null
+  const permitidos = new Set(['.html', '.js', '.css', '.png', '.jpg', '.jpeg', '.svg', '.webp', '.ico', '.woff2'])
+  // Piezas del quitafondos: no tienen extensión.
+  const modelo = /^vendor\/imgly-data\/(?:[0-9a-f]{64}|resources\.json)$/.test(rel)
+  if (!permitidos.has(ext) && !modelo) return null
   const full = path.normalize(path.join(ventaDir, rel))
   const root = ventaDir.endsWith(path.sep) ? ventaDir : ventaDir + path.sep
   if (full !== ventaDir && !full.startsWith(root)) return null

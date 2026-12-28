@@ -1,4 +1,4 @@
-/* PDF carta a tamaño real: 3 hojas, pestañas copiadas del troquel de referencia. */
+/* Vista previa de las 3 hojas. El PDF final no se arma aquí: lo hace el servidor. */
 (function (global) {
   "use strict";
 
@@ -6,9 +6,11 @@
     a4: { nombre: "A4", w: 210, h: 297 },
     carta: { nombre: "Carta", w: 215.9, h: 279.4 },
     a3: { nombre: "A3", w: 297, h: 420 },
+    a2: { nombre: "A2", w: 420, h: 594 },
+    a1: { nombre: "A1", w: 594, h: 841 },
+    a0: { nombre: "A0", w: 841, h: 1189 },
   };
   const MARGIN = 1.2;
-  const DPI = 300;
   const PAD = 0.4;
 
   function pageSize(page, orientation) {
@@ -62,7 +64,7 @@
     return a.x < b.x + b.w - 0.05 && a.x + a.w > b.x + 0.05 && a.y < b.y + b.h - 0.05 && a.y + a.h > b.y + 0.05;
   }
 
-  function buildSheets(layout) {
+  function buildReferenceSheets(layout) {
     const W = layout.params.width;
     const H = layout.params.height;
     const D = layout.params.depth;
@@ -261,13 +263,118 @@
     return [sheetBack, sheetFront, sheetSide];
   }
 
-  function fits(sheet, page) {
-    const size = pageSize(page, sheet.orientation);
-    return sheet.width + MARGIN * 2 <= size.w + 0.01 && sheet.height + MARGIN * 2 <= size.h + 0.01;
+  // Mapea los tramos del troquel estándar a las nuevas medidas.
+  // Las pestañas conservan su profundidad y siguen unidas a su cara.
+  function axisMap(segments) {
+    return function (v) {
+      let offset = 0;
+      for (let i = 0; i < segments.length; i++) {
+        const s = segments[i];
+        if (v <= s[0]) return v + offset;
+        if (v <= s[0] + s[1]) return s[0] + offset + (v - s[0]) * s[2] / s[1];
+        offset += s[2] - s[1];
+      }
+      return v + offset;
+    };
   }
 
-  function renderSheet(sheet, layout, images) {
-    const px = DPI / 25.4;
+  function isStandard(p) {
+    return p.width === 100 && p.height === 150 && p.depth === 100;
+  }
+
+  function buildSheets(layout) {
+    const W = layout.params.width;
+    const H = layout.params.height;
+    const D = layout.params.depth;
+    if (isStandard(layout.params)) return buildReferenceSheets(layout);
+
+    const sheets = buildReferenceSheets({ params: { width: 100, height: 150, depth: 100 } });
+    const back = sheets[0].faces[0];
+    const lid = sheets[1].faces[0];
+    const side = sheets[2].faces[0];
+    const maps = [
+      [
+        axisMap([[back.x, 100, W]]),
+        axisMap([[back.y, 150, H], [back.y + 150, 100, D]]),
+      ],
+      [
+        axisMap([[lid.x, 100, W], [lid.x + 100, 100, D]]),
+        axisMap([[lid.y, 100, D], [lid.y + 100, 150, H]]),
+      ],
+      [
+        axisMap([[side.x, 100, D]]),
+        axisMap([[side.y, 150, H]]),
+      ],
+    ];
+
+    sheets.forEach(function (sheet, index) {
+      const mx = maps[index][0];
+      const my = maps[index][1];
+      sheet.faces = sheet.faces.map(function (f) {
+        const x = mx(f.x);
+        const y = my(f.y);
+        return { key: f.key, x: x, y: y, w: mx(f.x + f.w) - x, h: my(f.y + f.h) - y };
+      });
+      sheet.tabs = sheet.tabs.map(function (tab) {
+        return { poly: tab.poly.map(function (pt) { return [mx(pt[0]), my(pt[1])]; }) };
+      });
+      sheet.folds = sheet.folds.map(function (ln) {
+        return [mx(ln[0]), my(ln[1]), mx(ln[2]), my(ln[3])];
+      });
+      let maxX = 0;
+      let maxY = 0;
+      sheet.faces.forEach(function (f) {
+        maxX = Math.max(maxX, f.x + f.w);
+        maxY = Math.max(maxY, f.y + f.h);
+      });
+      sheet.tabs.forEach(function (tab) {
+        tab.poly.forEach(function (pt) {
+          maxX = Math.max(maxX, pt[0]);
+          maxY = Math.max(maxY, pt[1]);
+        });
+      });
+      sheet.width = maxX + PAD;
+      sheet.height = maxY + PAD;
+    });
+    return sheets;
+  }
+
+  function sheetPage(sheet, layout, pageKey) {
+    if (isStandard(layout.params)) {
+      const size = pageSize(PAGES.carta, sheet.orientation);
+      return { nombre: PAGES.carta.nombre, w: size.w, h: size.h, orientation: sheet.orientation, format: "letter" };
+    }
+    const preferred = PAGES[pageKey] ? pageKey : "carta";
+    const keys = [preferred];
+    ["carta", "a3", "a2", "a1", "a0"].forEach(function (key) {
+      if (keys.indexOf(key) < 0) keys.push(key);
+    });
+    const formats = { carta: "letter", a4: "a4", a3: "a3", a2: "a2", a1: "a1", a0: "a0" };
+    const other = sheet.orientation === "landscape" ? "portrait" : "landscape";
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      const orientations = [sheet.orientation, other];
+      for (let j = 0; j < orientations.length; j++) {
+        const orientation = orientations[j];
+        const size = pageSize(PAGES[key], orientation);
+        if (sheet.width + MARGIN * 2 <= size.w + 0.01 && sheet.height + MARGIN * 2 <= size.h + 0.01) {
+          return { nombre: PAGES[key].nombre, w: size.w, h: size.h, orientation: orientation, format: formats[key] };
+        }
+      }
+    }
+    const w = Math.ceil(sheet.width + 10);
+    const h = Math.ceil(sheet.height + 10);
+    return {
+      nombre: "Tamaño personalizado",
+      w: w,
+      h: h,
+      orientation: w > h ? "landscape" : "portrait",
+      format: [Math.min(w, h), Math.max(w, h)],
+    };
+  }
+
+  function renderSheet(sheet, images) {
+    const px = Math.min(90 / 25.4, 1000 / Math.max(sheet.width, sheet.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(sheet.width * px);
     canvas.height = Math.ceil(sheet.height * px);
@@ -297,7 +404,7 @@
     });
 
     ctx.strokeStyle = "#222";
-    ctx.lineWidth = Math.max(1, 0.25 * px);
+    ctx.lineWidth = 1;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     sheet.tabs.forEach(function (tab) {
@@ -315,65 +422,8 @@
       ctx.stroke();
     });
     ctx.setLineDash([]);
-    canvas.__sheet = sheet;
-    canvas.__px = px;
     return canvas;
   }
 
-  async function exportPdf(opts) {
-    const jsPDF = global.jspdf && global.jspdf.jsPDF;
-    if (!jsPDF) throw new Error("No se cargó el generador de PDF.");
-    const layout = opts.layout;
-    const images = opts.images || {};
-    const page = PAGES.carta;
-    const sheets = buildSheets(layout);
-    const blocked = sheets.filter(function (sheet) {
-      return !fits(sheet, page);
-    });
-    if (blocked.length) {
-      const names = blocked
-        .map(function (sheet) {
-          const size = pageSize(page, sheet.orientation);
-          return sheet.id + " (" + sheet.width.toFixed(1) + " × " + sheet.height.toFixed(1) + " mm en hoja " + size.w + " × " + size.h + " mm)";
-        })
-        .join("; ");
-      const err = new Error("La pieza no cabe en carta con margen de 1.2 mm. No se escaló: " + names);
-      err.code = "NO_FIT";
-      throw err;
-    }
-
-    const doc = new jsPDF({ unit: "mm", format: "letter", orientation: "portrait", compress: true });
-    sheets.forEach(function (sheet, index) {
-      const size = pageSize(page, sheet.orientation);
-      if (index > 0) doc.addPage("letter", sheet.orientation === "landscape" ? "l" : "p");
-      const canvas = renderSheet(sheet, layout, images);
-      const x = (size.w - sheet.width) / 2;
-      const y = (size.h - sheet.height) / 2;
-      doc.addImage(canvas.toDataURL("image/png"), "PNG", x, y, sheet.width, sheet.height);
-    });
-
-    const filename =
-      "caja-funko-" +
-      Math.round(layout.params.width) +
-      "x" +
-      Math.round(layout.params.height) +
-      "x" +
-      Math.round(layout.params.depth) +
-      ".pdf";
-    if (opts.download !== false) doc.save(filename);
-    return {
-      filename: filename,
-      pages: sheets.length,
-      orientation: "mixed",
-      page: page.nombre,
-      widthMm: page.w,
-      heightMm: page.h,
-      sheets: sheets.map(function (s) {
-        return { id: s.id, w: s.width, h: s.height, orientation: s.orientation };
-      }),
-      blob: doc.output("blob"),
-    };
-  }
-
-  global.CajasFunkoPdf = { PAGES, exportPdf, buildSheets, fits, renderSheet };
+  global.CajasFunkoHojas = { buildSheets, renderSheet, sheetPage };
 })(window);

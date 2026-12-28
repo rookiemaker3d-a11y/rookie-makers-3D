@@ -1,4 +1,7 @@
-"""Servidor local de la app de cajas para vender. Solo escucha en esta PC."""
+"""Servidor de la app de cajas para vender.
+
+En una PC solo escucha en esa PC. Con CAJAS_VENTA_PRODUCCION=1 funciona dentro de Docker, detrás de Nginx.
+"""
 from __future__ import annotations
 
 import base64
@@ -16,17 +19,27 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, unquote, urlencode, urlparse
 
+import pdf_final
+from pdf_final import ErrorPdf
+
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("CAJAS_VENTA_DATA_DIR") or ROOT / "data")
 STORE = DATA_DIR / "tienda.json"
 TRANSFER_FILE = ROOT / "config-transferencia.json"
-HOST = "127.0.0.1"
+# Detrás de Nginx: confía en su X-Real-IP, exige la clave de cifrado y no ofrece el panel del dueño.
+PRODUCCION = os.environ.get("CAJAS_VENTA_PRODUCCION") == "1"
+HOST = "0.0.0.0" if PRODUCCION else "127.0.0.1"
 PORT = 8091
 PRECIO_LISTA = 15
+JSON_MAX = 256 * 1024
 # Los pagos se hacen fuera de la app: el PDF se habilita con los usos que da el administrador en el ERP.
 # El código y los registros de pagos se conservan, pero ninguna de esas rutas funciona mientras esto sea False.
 PAGOS_EN_APP = False
 LOCK = threading.Lock()
+
+
+class TiendaOcupada(Exception):
+    pass
 
 
 @contextmanager
@@ -48,7 +61,7 @@ def bloqueo_tienda():
                     break
                 except OSError:
                     if time.time() >= limite:
-                        raise TimeoutError("No se pudo acceder a los datos de cajas.")
+                        raise TiendaOcupada("No se pudo acceder a los datos de cajas.")
                     time.sleep(0.05)
             try:
                 yield
@@ -233,6 +246,13 @@ def save_store(data: dict) -> None:
     tmp.replace(STORE)
 
 
+def tiene_descarga_incluida(perfil: dict, design: dict) -> bool:
+    """Un pago confirmado antes de los usos conserva su descarga: la primera versión que exporte queda incluida."""
+    return design.get("estado") == "pagado" and not any(
+        e.get("diseno_id") == design["id"] and e.get("pago_anterior") for e in perfil.get("exportaciones") or []
+    )
+
+
 def public_design(data: dict, design: dict) -> dict:
     perfil = next((p for p in data["perfiles"] if p["id"] == design["perfil_id"]), None)
     if not PAGOS_EN_APP:
@@ -241,6 +261,7 @@ def public_design(data: dict, design: dict) -> dict:
             "titulo": design["titulo"],
             "perfil_nombre": (perfil or {}).get("nombre") or "",
             "descargado": any(e.get("diseno_id") == design["id"] for e in (perfil or {}).get("exportaciones") or []),
+            "incluido": tiene_descarga_incluida(perfil or {}, design),
             "usos": usos_de(perfil or {}),
         }
     return {
@@ -259,6 +280,8 @@ def public_design(data: dict, design: dict) -> dict:
 SESION_HORAS = 12
 PRIMER_ACCESO_HORAS = 0.5
 INTENTOS_MAX = 8
+# Varios clientes pueden llegar con la misma dirección (la de Vercel, por ejemplo); el límite fino es por correo.
+INTENTOS_MAX_IP = 40 if PRODUCCION else INTENTOS_MAX
 INTENTOS_VENTANA = 60
 _intentos: dict[str, list[float]] = {}
 
@@ -294,15 +317,18 @@ def find_session(data: dict, token: str) -> dict | None:
     return ses
 
 
-def limitado(ip: str) -> bool:
+def limitado(clave: str, maximo: int = INTENTOS_MAX) -> bool:
     ahora = time.time()
-    marcas = [t for t in _intentos.get(ip, []) if ahora - t < INTENTOS_VENTANA]
-    _intentos[ip] = marcas
-    return len(marcas) >= INTENTOS_MAX
+    if len(_intentos) > 5000:
+        for otra in [k for k, v in list(_intentos.items()) if not v or ahora - v[-1] >= INTENTOS_VENTANA]:
+            _intentos.pop(otra, None)
+    marcas = [t for t in _intentos.get(clave, []) if ahora - t < INTENTOS_VENTANA]
+    _intentos[clave] = marcas
+    return len(marcas) >= maximo
 
 
-def marcar_intento(ip: str) -> None:
-    _intentos.setdefault(ip, []).append(time.time())
+def marcar_intento(clave: str) -> None:
+    _intentos.setdefault(clave, []).append(time.time())
 
 
 _LOOPBACK = {"127.0.0.1", "::1", "localhost"}
@@ -311,9 +337,17 @@ _LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 PUBLIC_EXT = {".html", ".js", ".css", ".png", ".jpg", ".jpeg", ".svg", ".webp", ".ico", ".woff", ".woff2"}
 
 
+_MODELO_FONDO = re.compile(r"/vendor/imgly-data/(?:[0-9a-f]{64}|resources\.json)")
+
+
 def archivo_publico(path: str) -> bool:
     if path in ("/", "/index.html"):
         return True
+    # Piezas del quitafondos: no tienen extensión.
+    if _MODELO_FONDO.fullmatch(path):
+        return True
+    if PRODUCCION and unquote(path).rsplit("/", 1)[-1].lower() in ("dueno.html", "venta-dueno.js"):
+        return False
     if path.startswith("/data/") or path in ("/data", "/tienda.json"):
         return False
     nombre = path.rsplit("/", 1)[-1].lower()
@@ -335,7 +369,13 @@ def request_from_this_pc(handler: SimpleHTTPRequestHandler) -> bool:
     return all(hop in _LOOPBACK for hop in hops)
 
 
+class CuerpoGrande(Exception):
+    pass
+
+
 class Handler(SimpleHTTPRequestHandler):
+    timeout = 120  # Una conexión detenida no ocupa un hilo para siempre.
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
@@ -343,7 +383,11 @@ class Handler(SimpleHTTPRequestHandler):
         print("[%s] %s" % (self.log_date_time_string(), fmt % args))
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store")
+        ruta = urlparse(getattr(self, "path", "") or "").path
+        # Las piezas del quitafondos pesan mucho y su nombre es la huella del contenido: no se bajan cada vez.
+        fija = _MODELO_FONDO.fullmatch(ruta) and not ruta.endswith(".json") and (ROOT / ruta.lstrip("/")).is_file()
+        self.send_header("Cache-Control", "public, max-age=31536000, immutable" if fija else "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
     def do_GET(self):
@@ -359,6 +403,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if re.fullmatch(r"/api/disenos/[0-9a-f]+/exportar", parsed.path):
+            return self.exportar_pdf(parsed.path.split("/")[3])
         if parsed.path.startswith("/api/"):
             return self.handle_api("POST", parsed.path)
         self.send_error(404)
@@ -369,8 +415,32 @@ class Handler(SimpleHTTPRequestHandler):
             return self.handle_api("PUT", parsed.path)
         self.send_error(404)
 
-    def read_json(self) -> dict:
-        length = int(self.headers.get("Content-Length") or 0)
+    def ip_cliente(self) -> str:
+        directa = self.client_address[0] if self.client_address else "unknown"
+        return (self.headers.get("X-Real-IP") or directa).strip() if PRODUCCION else directa
+
+    def largo_cuerpo(self) -> int:
+        try:
+            return max(0, int(self.headers.get("Content-Length") or 0))
+        except ValueError:
+            return 0
+
+    def descartar_cuerpo(self) -> None:
+        """Lee lo que falta sin guardarlo; si no, quien envía ve un corte en vez de la respuesta."""
+        falta = min(self.largo_cuerpo(), pdf_final.CUERPO_MAX)
+        try:
+            while falta > 0:
+                parte = self.rfile.read(min(falta, 65536))
+                if not parte:
+                    break
+                falta -= len(parte)
+        except OSError:
+            pass
+
+    def read_json(self, maximo: int = JSON_MAX) -> dict:
+        length = self.largo_cuerpo()
+        if length > maximo:
+            raise CuerpoGrande()
         if length <= 0:
             return {}
         raw = self.rfile.read(length)
@@ -398,7 +468,11 @@ class Handler(SimpleHTTPRequestHandler):
 
     def handle_api(self, method: str, path: str) -> None:
         path = unquote(path)
-        body = self.read_json() if method in ("POST", "PUT") else {}
+        try:
+            body = self.read_json() if method in ("POST", "PUT") else {}
+        except CuerpoGrande:
+            self.descartar_cuerpo()
+            return self.send_json(413, {"error": "Se enviaron demasiados datos."})
         self.guardar_fallo = False
         try:
             with bloqueo_tienda():
@@ -412,6 +486,10 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(500, {"error": "Error interno."})
 
     def route(self, method: str, path: str, body: dict, data: dict):
+        if path == "/api/salud":
+            return {"ok": True}, 200
+        if PRODUCCION and path.startswith("/api/dueno"):
+            return {"error": "No encontrado."}, 404
         if path.rstrip("/") == "/api/perfil/crear":
             return {"error": "El registro público está desactivado."}, 403
         if path == "/api/perfil/primer-acceso":
@@ -436,8 +514,6 @@ class Handler(SimpleHTTPRequestHandler):
             return self.crear_diseno(body, data)
         if method == "GET" and path.startswith("/api/disenos/") and path.count("/") == 3:
             return self.ver_diseno(path.split("/")[3], data)
-        if method == "POST" and path.endswith("/exportar") and path.startswith("/api/disenos/") and path.count("/") == 4:
-            return self.exportar_diseno(path.split("/")[3], body, data)
         if method == "POST" and path.endswith("/oferta") and path.startswith("/api/disenos/"):
             return self.aplicar_oferta(path.split("/")[3], body, data)
         if method == "POST" and path.endswith("/pago") and path.startswith("/api/disenos/"):
@@ -494,11 +570,13 @@ class Handler(SimpleHTTPRequestHandler):
         return {"ok": True, "perfil": {"id": perfil["id"], "nombre": perfil["nombre"], "correo": perfil["correo"]}}, 201
 
     def entrar_perfil(self, body, data):
-        ip = self.client_address[0] if self.client_address else "unknown"
-        if limitado(ip):
+        ip = self.ip_cliente()
+        correo = str(body.get("correo") or "").strip().lower()
+        cuenta = "correo:" + correo[:200]
+        if limitado(ip, INTENTOS_MAX_IP) or limitado(cuenta):
             return {"error": "Demasiados intentos. Espera un minuto."}, 429
         marcar_intento(ip)
-        correo = str(body.get("correo") or "").strip().lower()
+        marcar_intento(cuenta)
         clave = str(body.get("clave") or "")
         perfil = next((p for p in data["perfiles"] if p["correo"] == correo), None)
         if not perfil or not hmac.compare_digest(perfil["clave_hash"], hash_secret(clave, perfil["salt"])):
@@ -660,36 +738,96 @@ class Handler(SimpleHTTPRequestHandler):
             return err
         return public_design(data, design), 200
 
-    def exportar_diseno(self, design_id, body, data):
-        """Autoriza descargar el PDF. Todo ocurre dentro del bloqueo de la tienda, así que un uso no se gasta dos veces."""
-        perfil, design, err = self.propio_diseno(design_id, data)
-        if err:
-            return err
-        huella = body.get("huella")
-        if not isinstance(huella, str) or not re.fullmatch(r"[0-9a-f]{64}", huella):
-            return {"error": "No se pudo identificar el diseño. Recarga la página."}, 400
+    def exportar_pdf(self, design_id: str) -> None:
+        """Recibe el diseño, arma el PDF y cobra el uso en la misma petición.
+
+        El dibujo tarda, así que ocurre fuera del bloqueo de la tienda. El cobro se decide otra vez al terminar,
+        dentro del bloqueo y con los datos de ese momento: si algo falla antes, no se gasta nada.
+        """
+        leido = respondido = False
+        try:
+            with bloqueo_tienda():
+                data = load_store()
+                ses = find_session(data, self.bearer())
+                perfil, _, err = self.propio_diseno(design_id, data)
+                perfil_id = perfil["id"] if perfil else ""
+            if ses and ses.get("tipo") == "primer_acceso":
+                err = ({"error": "Primero termina tu primer acceso.", "codigo": "PRIMER_ACCESO"}, 403)
+            if err:
+                self.descartar_cuerpo()
+                return self.send_json(err[1], err[0])
+            with pdf_final.turno(perfil_id):
+                body = self.read_json(pdf_final.CUERPO_MAX)
+                leido = True
+                limpio, huella = pdf_final.revisar(body.get("diseno"))
+                acepta = body.get("acepta_uso") is True
+                body = None
+                with bloqueo_tienda():
+                    data = load_store()
+                    perfil, design, err = self.propio_diseno(design_id, data)
+                    result, code = err or self.decidir_exportacion(perfil, design, huella, acepta)
+                if code >= 400 or not result["autorizado"]:
+                    return self.send_json(code, result)
+                pdf_final.contar_pdf(perfil_id)
+                pdf = pdf_final.dibujar(limpio)
+                with bloqueo_tienda():
+                    data = load_store()
+                    perfil, design, err = self.propio_diseno(design_id, data)
+                    result, code = err or self.decidir_exportacion(perfil, design, huella, acepta, cobrar=True)
+                    if code < 400 and result["autorizado"]:
+                        # Se guarda antes de responder: si falla, el cliente recibe un error y no un PDF sin cobrar.
+                        save_store(data)
+                if code >= 400 or not result["autorizado"]:
+                    return self.send_json(code, result)
+            respondido = True
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(len(pdf)))
+            self.send_header("Content-Disposition", 'attachment; filename="%s"' % pdf_final.nombre_archivo(limpio))
+            self.send_header("X-Cajas-Resultado", json.dumps(result))
+            self.end_headers()
+            self.wfile.write(pdf)
+        except CuerpoGrande:
+            self.descartar_cuerpo()
+            self.send_json(413, {
+                "error": "El diseño pesa demasiado. Usa imágenes más ligeras. No se gastó ningún uso.", "codigo": "IMAGEN",
+            })
+        except ErrorPdf as err:
+            if not leido:
+                self.descartar_cuerpo()
+            self.send_json(err.code, {"error": err.mensaje, "codigo": err.codigo})
+        except TiendaOcupada:
+            self.send_json(503, {"error": "La app está ocupada. Inténtalo de nuevo; no se gastó ningún uso."})
+        except (ConnectionError, TimeoutError) as err:
+            # El cliente cerró la conexión. Si ya se cobró, repetir la descarga no gasta otro uso.
+            print("Descarga interrumpida:", type(err).__name__)
+        except Exception as err:
+            print("Error al exportar:", type(err).__name__, err)
+            if respondido:
+                return
+            self.send_json(500, {"error": "Error interno. No se gastó ningún uso."})
+
+    def decidir_exportacion(self, perfil, design, huella, acepta, cobrar=False):
+        """Dentro del bloqueo de la tienda: con cobrar=True anota la descarga y el uso, una sola vez por contenido."""
         exportaciones = perfil.setdefault("exportaciones", [])
         # Repetir una descarga, o reintentar tras un corte, no gasta otro uso.
         if any(e.get("huella") == huella for e in exportaciones):
             return {"autorizado": True, "gastado": False, "usos": usos_de(perfil)}, 200
-        registro = {"huella": huella, "diseno_id": design["id"], "fecha": now_iso()}
-        # Un pago confirmado antes de los usos conserva su descarga: la primera versión que exporte queda incluida.
-        if design.get("estado") == "pagado" and not any(
-            e.get("diseno_id") == design["id"] and e.get("pago_anterior") for e in exportaciones
-        ):
-            if body.get("acepta_uso") is not True:
-                return {
-                    "autorizado": False, "requiere_confirmacion": True, "incluido": True, "usos": usos_de(perfil),
-                }, 200
-            exportaciones.append({**registro, "pago_anterior": True})
-            return {"autorizado": True, "gastado": False, "usos": usos_de(perfil)}, 200
-        if usos_de(perfil)["restantes"] < 1:
+        incluido = tiene_descarga_incluida(perfil, design)
+        if not incluido and usos_de(perfil)["restantes"] < 1:
             return {"error": SIN_USOS, "codigo": "SIN_USOS", "usos": usos_de(perfil)}, 403
-        if body.get("acepta_uso") is not True:
-            return {"autorizado": False, "requiere_confirmacion": True, "usos": usos_de(perfil)}, 200
-        perfil["usos_gastados"] = int(perfil.get("usos_gastados") or 0) + 1
-        exportaciones.append(registro)
-        return {"autorizado": True, "gastado": True, "usos": usos_de(perfil)}, 200
+        if not acepta:
+            return {
+                "autorizado": False, "requiere_confirmacion": True, "incluido": incluido, "usos": usos_de(perfil),
+            }, 200
+        if cobrar:
+            registro = {"huella": huella, "diseno_id": design["id"], "fecha": now_iso()}
+            if incluido:
+                registro["pago_anterior"] = True
+            else:
+                perfil["usos_gastados"] = int(perfil.get("usos_gastados") or 0) + 1
+            exportaciones.append(registro)
+        return {"autorizado": True, "gastado": not incluido, "usos": usos_de(perfil)}, 200
 
     def aplicar_oferta(self, design_id, body, data):
         _, design, err = self.propio_diseno(design_id, data)
@@ -758,7 +896,7 @@ class Handler(SimpleHTTPRequestHandler):
         return {"token": token}, 200
 
     def entrar_dueno(self, body, data):
-        ip = self.client_address[0] if self.client_address else "unknown"
+        ip = self.ip_cliente()
         if limitado(ip):
             return {"error": "Demasiados intentos. Espera un minuto."}, 429
         marcar_intento(ip)
@@ -841,8 +979,25 @@ class Handler(SimpleHTTPRequestHandler):
         return {"ok": True, "id": design["id"], "estado": "pagado"}, 200
 
 
+def revisar_produccion() -> None:
+    """En el servidor una clave perdida o un generador incompleto deben verse al encender, no cuando entra un cliente."""
+    if not (os.environ.get("CAJAS_VENTA_TOTP_KEY") or "").strip():
+        raise SystemExit("Falta CAJAS_VENTA_TOTP_KEY en .env. La app de cajas no se encendió.")
+    try:
+        _cifrador()
+    except ValueError:
+        raise SystemExit("CAJAS_VENTA_TOTP_KEY no es válida. La app de cajas no se encendió.")
+    falta = pdf_final.falta_generador()
+    if falta:
+        raise SystemExit("No se pueden generar PDF: " + falta)
+    # El generador corre con otro usuario y no debe poder leer las cuentas.
+    os.chmod(DATA_DIR, 0o700)
+
+
 def main():
     DATA_DIR.mkdir(exist_ok=True)
+    if PRODUCCION:
+        revisar_produccion()
     with bloqueo_tienda():
         load_store()
     try:
@@ -850,9 +1005,13 @@ def main():
     except ImportError:
         print("AVISO: falta 'cryptography'. Los clientes nuevos no podrán terminar su primer acceso.")
         print("       Instálalo con: python -m pip install -r requirements.txt")
+    falta = pdf_final.falta_generador()
+    if falta:
+        print("AVISO: los clientes no podrán descargar PDF: %s." % falta)
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
-    print("Cajas para vender en http://%s:%s/" % (HOST, PORT))
-    print("Solo en esta PC. No publicar.")
+    print("Cajas para vender en http://%s:%s/" % (HOST, PORT), flush=True)
+    if not PRODUCCION:
+        print("Solo en esta PC. No publicar.")
     httpd.serve_forever()
 
 

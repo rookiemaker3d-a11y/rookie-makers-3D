@@ -71,29 +71,116 @@
     $("statusLine").textContent = msg;
   }
 
+  const DIMENSION_INPUTS = {
+    widthMm: "width",
+    heightMm: "height",
+    depthMm: "depth",
+    windowW: "windowW",
+    windowH: "windowH",
+    flapMm: "flap",
+    glueMm: "glue",
+  };
+
+  const FACE_AXES = {
+    front: ["width", "height"],
+    back: ["width", "height"],
+    left: ["depth", "height"],
+    right: ["depth", "height"],
+    top: ["width", "depth"],
+    bottom: ["width", "depth"],
+  };
+  const SIZE_FACE_NAMES = {
+    front: "Frente",
+    left: "Lado izquierdo",
+    right: "Lado derecho",
+    back: "Atrás",
+    top: "Tapa",
+    bottom: "Base",
+  };
+  const DIMENSION_LIMITS = {
+    width: [30, 600],
+    height: [30, 800],
+    depth: [20, 500],
+  };
+
   function readInputs() {
-    state.params = Dieline.normalizeParams({
-      width: $("widthMm").value,
-      height: $("heightMm").value,
-      depth: $("depthMm").value,
-      windowW: $("windowW").value,
-      windowH: $("windowH").value,
-      flap: $("flapMm").value,
-      glue: $("glueMm").value,
+    const raw = Object.assign({}, state.params);
+    Object.keys(DIMENSION_INPUTS).forEach(function (id) {
+      const value = $(id).value;
+      if (value !== "" && Number.isFinite(Number(value))) raw[DIMENSION_INPUTS[id]] = value;
     });
+    state.params = Dieline.normalizeParams(raw);
     layout = Dieline.buildLayout(state.params);
   }
 
-  function writeInputs() {
+  function writeInputs(keepFocus) {
     const p = Dieline.normalizeParams(state.params);
-    $("widthMm").value = p.width;
-    $("heightMm").value = p.height;
-    $("depthMm").value = p.depth;
-    $("windowW").value = p.windowW;
-    $("windowH").value = p.windowH;
-    $("flapMm").value = p.flap;
-    $("glueMm").value = p.glue;
+    Object.keys(DIMENSION_INPUTS).forEach(function (id) {
+      if (keepFocus && document.activeElement === $(id)) return;
+      $(id).value = p[DIMENSION_INPUTS[id]];
+    });
     state.params = p;
+  }
+
+  function sizeFace() {
+    return FACE_AXES[state.adjustTarget] ? state.adjustTarget : "front";
+  }
+
+  function shapeChanges(changes, axis) {
+    const next = Object.assign({}, changes);
+    if (state.params.shape === "cuadrada" && (axis === "width" || axis === "depth")) {
+      const value = Math.min(500, Math.max(30, Number(changes[axis])));
+      next.width = value;
+      next.depth = value;
+    }
+    return next;
+  }
+
+  function syncSizeControls() {
+    if (!$("customFaceSize")) return;
+    const p = state.params;
+    const custom = state.preset === "custom";
+    $("customFaceSize").hidden = !custom;
+    const preset = Dieline.PRESETS[state.preset];
+    const shape = custom ? p.shape : preset && preset.shape;
+    let note = "";
+    if (state.preset === "estandar") {
+      note = "Caja estándar de 100 × 150 × 100 mm.";
+    } else if (shape === "alargada") {
+      note = "Caja alargada: el ancho aumenta en los lados izquierdo y derecho. El alto aumenta en frente, atrás y ambos lados. La tapa y la base acompañan a los lados.";
+    } else if (shape === "cuadrada") {
+      note = "Caja cuadrada: frente, atrás y ambos lados tienen el mismo ancho. Todas las caras aumentan de tamaño.";
+    } else if (custom) {
+      note = "Selecciona una cara aquí o en el plano para cambiar sus medidas.";
+    } else {
+      note = "Las caras, la ventana y las pestañas se adaptan al tamaño de esta plantilla.";
+    }
+    $("presetNote").textContent = note;
+
+    const face = sizeFace();
+    const axes = FACE_AXES[face];
+    $("sizeFaceSelect").value = face;
+    $("customShape").value = p.shape || "libre";
+    ["faceWidthMm", "faceHeightMm"].forEach(function (id, i) {
+      const input = $(id);
+      const limits = DIMENSION_LIMITS[axes[i]];
+      input.min = limits[0];
+      input.max = limits[1];
+      if (document.activeElement !== input) input.value = p[axes[i]];
+    });
+    const notes = {
+      front: "El ancho también cambia el atrás, la tapa y la base. El alto cambia frente, atrás y ambos lados.",
+      back: "El ancho también cambia el frente, la tapa y la base. El alto cambia frente, atrás y ambos lados.",
+      left: "El ancho también cambia el lado derecho y el fondo de la tapa y la base. El alto cambia frente, atrás y ambos lados.",
+      right: "El ancho también cambia el lado izquierdo y el fondo de la tapa y la base. El alto cambia frente, atrás y ambos lados.",
+      top: "La tapa mide lo mismo que la base. Su ancho corresponde al frente y su alto al fondo de los lados, sin contar la pestaña.",
+      bottom: "La base mide lo mismo que la tapa. Su ancho corresponde al frente y su alto al fondo de los lados, sin contar la pestaña.",
+    };
+    $("faceSizeNote").textContent =
+      SIZE_FACE_NAMES[face] + ": " + p[axes[0]] + " × " + p[axes[1]] + " mm. " +
+      (p.shape === "cuadrada"
+        ? "En la caja cuadrada, el ancho y el fondo cambian juntos."
+        : notes[face]);
   }
 
   function applyPreset(id) {
@@ -115,10 +202,14 @@
         dustBottom: preset.dustBottom,
         dustSide: preset.dustSide,
       };
+      if (preset.shape) state.params.shape = preset.shape;
     }
     $("presetSelect").value = state.preset;
     writeInputs();
     refresh();
+    if (id === "custom" && $("sizeFaceSelect")) {
+      selectFace(sizeFace());
+    }
   }
 
   function fit2d() {
@@ -127,7 +218,8 @@
     const pad = 28;
     const zx = (wrap.clientWidth - pad * 2) / layout.totalW;
     const zy = (wrap.clientHeight - pad * 2) / layout.totalH;
-    state.zoom = Math.max(0.4, Math.min(zx, zy));
+    const fitted = Math.min(zx, zy);
+    state.zoom = Math.max(0.01, fitted);
     fitZoom = state.zoom;
     state.panX = (wrap.clientWidth - layout.totalW * state.zoom) / 2;
     state.panY = (wrap.clientHeight - layout.totalH * state.zoom) / 2;
@@ -198,7 +290,16 @@
   }
 
   function refresh() {
+    const before = layout;
     readInputs();
+    if (
+      before &&
+      (before.totalW !== layout.totalW || before.totalH !== layout.totalH) &&
+      $("view2d").parentElement.clientWidth
+    ) {
+      fit2d();
+    }
+    syncSizeControls();
     rebuildFaces();
     if (state.view === "partes") drawPartes();
     else if (state.view === "2d") draw2d();
@@ -372,7 +473,7 @@
   }
 
   function currentSheet() {
-    const sheets = window.CajasFunkoPdf.buildSheets(layout);
+    const sheets = window.CajasFunkoHojas.buildSheets(layout);
     return sheets[state.sheetIndex] || sheets[0];
   }
 
@@ -389,8 +490,11 @@
     ctx.fillStyle = "#d9d1c3";
     ctx.fillRect(0, 0, wrap.clientWidth, wrap.clientHeight);
     const sheet = currentSheet();
-    const page = sheet.orientation === "landscape" ? { w: 279.4, h: 215.9 } : { w: 215.9, h: 279.4 };
-    const rendered = window.CajasFunkoPdf.renderSheet(sheet, layout, state.imageEls);
+    const page = window.CajasFunkoHojas.sheetPage(sheet, layout, state.pageKey);
+    const rendered = window.CajasFunkoHojas.renderSheet(sheet, state.imageEls);
+    if ($("partesHint")) {
+      $("partesHint").textContent = "Hoja " + page.nombre + " a tamaño real · pulsa una cara para editarla";
+    }
     const pad = 36;
     const scale = Math.min((wrap.clientWidth - pad * 2) / page.w, (wrap.clientHeight - pad * 2) / page.h);
     const ox = (wrap.clientWidth - page.w * scale) / 2;
@@ -400,6 +504,23 @@
     const sx = ox + ((page.w - sheet.width) / 2) * scale;
     const sy = oy + ((page.h - sheet.height) / 2) * scale;
     ctx.drawImage(rendered, 0, 0, rendered.width, rendered.height, sx, sy, sheet.width * scale, sheet.height * scale);
+    // La hoja viene en baja resolución; los contornos se repiten a la de la pantalla.
+    ctx.save();
+    ctx.strokeStyle = "#222";
+    ctx.lineWidth = 1;
+    ctx.lineJoin = "round";
+    sheet.tabs.forEach(function (tab) {
+      ctx.beginPath();
+      tab.poly.forEach(function (pt, i) {
+        const x = sx + pt[0] * scale;
+        const y = sy + pt[1] * scale;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.stroke();
+    });
+    ctx.restore();
     if (state.faceSelected) {
       const hit = sheet.faces.find(function (face) {
         return face.key === state.adjustTarget || (state.adjustTarget === "top" && face.key === "top");
@@ -465,6 +586,7 @@
     writeAdjustInputs();
     if ($("faceEditNote")) $("faceEditNote").textContent = "Editando: " + (FACE_LABELS[face] || face) + ". Arrastra la foto, la rueda hace zoom y el doble clic centra.";
     if ($("planHint")) $("planHint").textContent = "Cara seleccionada: arrastra la foto · rueda zoom · doble clic centra";
+    syncSizeControls();
     if (state.view === "partes") drawPartes();
     else if (state.view === "2d") draw2d();
   }
@@ -562,7 +684,7 @@
         const a = e.touches[0];
         const b = e.touches[1];
         const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-        state.zoom = Math.min(8, Math.max(0.3, pinch.zoom * (dist / pinch.dist)));
+        state.zoom = Math.min(8, Math.max(0.05, pinch.zoom * (dist / pinch.dist)));
         draw2d();
       },
       { passive: false }
@@ -589,7 +711,7 @@
         const my = e.clientY - rect.top;
         const wx = (mx - state.panX) / state.zoom;
         const wy = (my - state.panY) / state.zoom;
-        state.zoom = Math.min(8, Math.max(0.3, state.zoom * factor));
+        state.zoom = Math.min(8, Math.max(0.05, state.zoom * factor));
         state.panX = mx - wx * state.zoom;
         state.panY = my - wy * state.zoom;
         draw2d();
@@ -892,66 +1014,52 @@
     }
   }
 
-  /* Todo lo que cambia el PDF, y nada más: con esto se reconoce un diseño que ya se descargó. */
-  function contenidoDelPdf() {
+  /* Lo que recibe el servidor para dibujar el PDF. Las imágenes son las que subió el cliente, no la vista previa. */
+  function disenoActual() {
     const art = state.art;
-    const ajustes = {};
-    [art.transforms || {}, art.faceAdjust || {}].forEach(function (grupo, i) {
-      Object.keys(grupo).sort().forEach(function (key) {
-        const t = grupo[key] || {};
-        const valores = [Number(t.x) || 0, Number(t.y) || 0, Number(t.zoom) || 1];
-        if (valores[0] || valores[1] || valores[2] !== 1) ajustes[(i ? "cara:" : "general:") + key] = valores;
-      });
-    });
     const caras = {};
-    Object.keys(art.faceImages || {}).sort().forEach(function (key) {
-      if (art.faceImages[key]) caras[key] = imageSrc(art.faceImages[key]);
+    ["front", "left", "back", "top"].forEach(function (key) {
+      const src = imageSrc(art.faceImages && art.faceImages[key]);
+      if (src) caras[key] = src;
     });
-    return JSON.stringify({
-      version: 1,
-      medidas: Object.keys(layout.params).sort().map(function (key) {
-        return [key, layout.params[key]];
-      }),
-      textos: [art.name, art.number, art.backText, art.warning, art.character2Name].map(function (t) {
-        return t || "";
-      }),
-      colores: [art.principalColor, art.marcoColor, art.franjaColor, art.baseColor],
-      ajustes: ajustes,
-      imagenes: [art.character, art.character2, art.bgLeft, art.logoBox, art.logoBrand].map(imageSrc),
-      caras: caras,
-    });
+    return {
+      params: layout.params,
+      pageKey: state.pageKey || "carta",
+      art: {
+        name: art.name,
+        number: art.number,
+        backText: art.backText,
+        warning: art.warning,
+        character2Name: art.character2Name,
+        principalColor: art.principalColor,
+        marcoColor: art.marcoColor,
+        franjaColor: art.franjaColor,
+        baseColor: art.baseColor,
+        faceAdjust: isolateFaceAdjust(art.faceAdjust),
+      },
+      images: {
+        character: imageSrc(art.character),
+        character2: imageSrc(art.character2),
+        bgLeft: imageSrc(art.bgLeft),
+        logoBox: imageSrc(art.logoBox),
+        logoBrand: imageSrc(art.logoBrand),
+        faceImages: caras,
+      },
+    };
   }
 
   async function exportPdf() {
-    ["exportPdfBtn", "exportPdfBtnPanel", "exportPdfBtnBar"].forEach(function (id) {
-      if ($(id)) $(id).disabled = true;
-    });
-    setStatus("Generando PDF…");
+    const botones = ["exportPdfBtn", "exportPdfBtnPanel", "exportPdfBtnBar"].map($).filter(Boolean);
+    botones.forEach(function (b) { b.disabled = true; });
     try {
       readInputs();
-      rebuildFaces();
-      const result = await window.CajasFunkoPdf.exportPdf({
-        layout: layout,
-        images: state.imageEls,
-        pageKey: "carta",
-        orientation: "auto",
-        contenido: contenidoDelPdf(),
-      });
-      setStatus(
-        "PDF listo: " +
-          result.filename +
-          " · " +
-          result.pages +
-          " hojas carta a tamaño real. Imprime al 100%."
-      );
-      window.__lastPdfExport = result;
+      readArtFields();
+      const nombre = await window.CajasVentaPdf.descargar(disenoActual(), setStatus);
+      setStatus("PDF listo: " + nombre + " · 3 hojas a tamaño real. Imprime al 100%.");
     } catch (err) {
-      if (!err || (err.code !== "CANCELADO" && err.code !== "SIN_USOS")) console.error(err);
-      setStatus(err && err.message ? err.message : "No se pudo exportar el PDF.");
+      setStatus(err && err.message ? err.message : "No se pudo descargar el PDF.");
     }
-    ["exportPdfBtn", "exportPdfBtnPanel", "exportPdfBtnBar"].forEach(function (id) {
-      if ($(id)) $(id).disabled = false;
-    });
+    botones.forEach(function (b) { b.disabled = false; });
   }
 
   function bind() {
@@ -960,12 +1068,79 @@
       fit2d();
       draw2d();
     });
-    ["widthMm", "heightMm", "depthMm", "windowW", "windowH", "flapMm", "glueMm"].forEach(function (id) {
+    function enterCustom() {
+      state.preset = "custom";
+      $("presetSelect").value = "custom";
+    }
+
+    function resizeAxis(axis, value) {
+      const changes = {};
+      changes[axis] = value;
+      state.params = Dieline.resizeParams(state.params, shapeChanges(changes, axis));
+      writeInputs(true);
+      refresh();
+    }
+
+    function bindDimension(id, getAxis) {
+      const input = $(id);
+      input.addEventListener("input", function () {
+        const axis = getAxis();
+        const value = Number(input.value);
+        const limits = DIMENSION_LIMITS[axis];
+        enterCustom();
+        if (input.value === "" || !Number.isFinite(value) || value < limits[0] || value > limits[1]) {
+          syncSizeControls();
+          return;
+        }
+        resizeAxis(axis, value);
+      });
+      input.addEventListener("change", function () {
+        const axis = getAxis();
+        const value = Number(input.value);
+        const limits = DIMENSION_LIMITS[axis];
+        if (input.value !== "" && Number.isFinite(value)) {
+          const clamped = Math.min(limits[1], Math.max(limits[0], value));
+          if (clamped !== state.params[axis]) {
+            enterCustom();
+            resizeAxis(axis, clamped);
+          }
+        }
+        writeInputs();
+        input.value = state.params[axis];
+        syncSizeControls();
+      });
+    }
+
+    bindDimension("widthMm", function () { return "width"; });
+    bindDimension("heightMm", function () { return "height"; });
+    bindDimension("depthMm", function () { return "depth"; });
+    bindDimension("faceWidthMm", function () { return FACE_AXES[sizeFace()][0]; });
+    bindDimension("faceHeightMm", function () { return FACE_AXES[sizeFace()][1]; });
+
+    ["windowW", "windowH", "flapMm", "glueMm"].forEach(function (id) {
       $(id).addEventListener("input", function () {
-        state.preset = "custom";
-        $("presetSelect").value = "custom";
+        enterCustom();
         refresh();
       });
+      $(id).addEventListener("change", function () {
+        writeInputs();
+        refresh();
+      });
+    });
+
+    $("sizeFaceSelect").addEventListener("change", function () {
+      selectFace($("sizeFaceSelect").value);
+    });
+    $("customShape").addEventListener("change", function () {
+      enterCustom();
+      const shape = $("customShape").value;
+      state.params = Object.assign({}, state.params, { shape: shape });
+      if (shape === "cuadrada") {
+        const value = Math.min(500, Math.max(30, state.params.width));
+        state.params = Dieline.resizeParams(state.params, { width: value, depth: value });
+      }
+      writeInputs();
+      refresh();
     });
     $("btnView2d").addEventListener("click", function () {
       setView("2d");
@@ -1020,12 +1195,15 @@
     if ($("exportPdfBtnBar")) $("exportPdfBtnBar").addEventListener("click", exportPdf);
     $("pageSelect").addEventListener("change", function () {
       state.pageKey = $("pageSelect").value;
+      if (state.view === "partes") drawPartes();
       persist();
     });
     $("menuBtn").addEventListener("click", function () {
       document.body.classList.toggle("panel-open");
     });
     window.addEventListener("resize", function () {
+      const ajustado = Math.abs(state.zoom - fitZoom) < 0.0001;
+      if (ajustado && $("view2dWrap").clientWidth) fit2d();
       if (state.view === "2d") draw2d();
       if (state.view === "partes") drawPartes();
       if (preview3d) preview3d.resize();
@@ -1318,7 +1496,7 @@
           state.art.name = art.name || "";
           state.art.number = art.number || "";
           state.art.backText = art.backText || "";
-          state.art.warning = art.warning || state.art.warning;
+          state.art.warning = typeof art.warning === "string" ? art.warning : state.art.warning;
           state.art.character2Name = art.character2Name || "";
           if (art.principalColor) state.art.principalColor = art.principalColor;
           if (art.marcoColor) state.art.marcoColor = art.marcoColor;
@@ -1419,17 +1597,21 @@
     if ($("baseColor")) $("baseColor").value = state.art.baseColor || "#163a6b";
     writeAdjustInputs();
     writeInputs();
+    syncSizeControls();
     bind();
     layout = Dieline.buildLayout(state.params);
-    restoreArtImages()
-      .catch(function () {})
+    // La misma letra que usa el servidor, para que los textos ocupen lo mismo que en el PDF.
+    const letras = document.fonts
+      ? Promise.all(["400", "700"].map(function (peso) { return document.fonts.load(peso + ' 16px "Liberation Sans"'); }))
+      : Promise.resolve();
+    Promise.all([restoreArtImages().catch(function () {}), letras.catch(function () {})])
       .then(function () {
         rebuildFaces();
         updateThumbs();
         fit2d();
         setView("2d");
         selectFace(null);
-        setStatus("Listo. Sube un personaje, o carga la muestra, y exporta el PDF al 100%.");
+        setStatus("Listo. Sube un personaje, o carga la muestra. Lo que ves es una vista previa; el PDF sale sin marca y a tamaño real.");
       });
     window.CajasFunkoApp = {
       state: state,

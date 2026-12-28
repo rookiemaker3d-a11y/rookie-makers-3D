@@ -1,12 +1,17 @@
 import asyncio
+import base64
 import copy
 import importlib.util
 import json
 import os
+import re
+import shutil
+import struct
 import subprocess
 import sys
 import threading
 import time
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -31,6 +36,7 @@ def entorno(tmp_path, monkeypatch):
     from app.api.clientes_cajas_routes import router
     from app.auth import get_current_user
 
+    monkeypatch.syspath_prepend(str(ROOT / "cajas-venta"))
     spec = importlib.util.spec_from_file_location("cajas_venta_prueba", ROOT / "cajas-venta" / "servidor.py")
     venta = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(venta)
@@ -39,6 +45,20 @@ def entorno(tmp_path, monkeypatch):
     venta.TRANSFER_FILE = tmp_path / "transferencia.json"
     monkeypatch.delenv("CAJAS_VENTA_TOTP_KEY", raising=False)
     venta.CLAVE_FILE = tmp_path / "llave" / "totp.key"
+
+    pdf = venta.pdf_final
+    pdf._ocupados.clear()
+    pdf._hechos.clear()
+    dibujados = []
+
+    def dibujo_rapido(limpio):
+        dibujados.append(limpio)
+        return b"%PDF-prueba " + json.dumps(limpio["art"]["name"]).encode()
+
+    # Las reglas de usos se prueban sin dibujar; test_pdf_real vuelve a poner el original.
+    dibujar_real = pdf.dibujar
+    monkeypatch.setattr(pdf, "dibujar", dibujo_rapido)
+    monkeypatch.setattr(pdf, "POR_CLIENTE_MAX", 1000)
 
     data = venta.default_store()
     data["perfiles"] = [{
@@ -82,6 +102,8 @@ def entorno(tmp_path, monkeypatch):
         )
         try:
             with urlopen(req) as r:
+                if r.headers["Content-Type"] == "application/pdf":
+                    return r.status, {**json.loads(r.headers["X-Cajas-Resultado"]), "pdf": r.read()}
                 return r.status, json.loads(r.read())
         except HTTPError as e:
             return e.code, json.loads(e.read())
@@ -89,7 +111,8 @@ def entorno(tmp_path, monkeypatch):
     try:
         with TestClient(app) as client:
             yield SimpleNamespace(
-                client=client, actor=actor, caja=caja, venta=venta, monkeypatch=monkeypatch,
+                client=client, actor=actor, caja=caja, venta=venta, monkeypatch=monkeypatch, pdf=pdf, dibujados=dibujados,
+                dibujar_real=dibujar_real,
                 path=tmp_path / "tienda.json",
                 leer=lambda: json.loads((tmp_path / "tienda.json").read_text(encoding="utf-8")),
             )
@@ -135,8 +158,39 @@ def disenar(e, token):
     return d["id"]
 
 
-def exportar(e, token, diseno, huella="a" * 64, acepta=True):
-    return e.caja("POST", f"/api/disenos/{diseno}/exportar", {"huella": huella, "acepta_uso": acepta}, token)
+def png(ancho=4, alto=4, color=(200, 40, 40, 255)):
+    def bloque(tipo, datos):
+        return struct.pack(">I", len(datos)) + tipo + datos + struct.pack(">I", zlib.crc32(tipo + datos))
+    filas = (b"\0" + bytes(color) * ancho) * alto
+    datos = (b"\x89PNG\r\n\x1a\n" + bloque(b"IHDR", struct.pack(">IIBBBBB", ancho, alto, 8, 6, 0, 0, 0))
+             + bloque(b"IDAT", zlib.compress(filas)) + bloque(b"IEND", b""))
+    return "data:image/png;base64," + base64.b64encode(datos).decode()
+
+
+def contenido(nombre="A", **cambios):
+    base = {
+        "params": {
+            "width": 100, "height": 150, "depth": 100, "flap": 100, "tuck": 12.2, "glue": 10.8,
+            "windowW": 153.7, "windowH": 98.5, "windowLeft": 27, "windowTop": 27,
+            "dustTop": 16.6, "dustBottom": 19.2, "dustSide": 12.1,
+        },
+        "pageKey": "carta",
+        "art": {
+            "name": nombre, "number": "7", "backText": "", "warning": "", "character2Name": "",
+            "principalColor": "#3ec4e0", "marcoColor": "#1c5fa4", "franjaColor": "#3ec4e0", "baseColor": "#163a6b",
+            "faceAdjust": {"front": {"x": 0, "y": 0, "zoom": 1}},
+        },
+        "images": {"character": png(), "faceImages": {}},
+    }
+    for clave, valor in cambios.items():
+        base[clave] = {**base[clave], **valor} if isinstance(valor, dict) and isinstance(base.get(clave), dict) else valor
+    return base
+
+
+def exportar(e, token, diseno, nombre="A", acepta=True, **cambios):
+    return e.caja("POST", f"/api/disenos/{diseno}/exportar", {
+        "diseno": contenido(nombre, **cambios), "acepta_uso": acepta,
+    }, token)
 
 
 def test_solo_administrador(entorno):
@@ -236,6 +290,7 @@ def test_bloqueo_entre_procesos(entorno):
     script = """
 import importlib.util, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]).parent))
 spec = importlib.util.spec_from_file_location("venta", sys.argv[1])
 v = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(v)
@@ -276,7 +331,7 @@ def test_primer_acceso_completo(entorno):
         ("POST", "/api/salir", {}),
         ("POST", "/api/disenos", {"titulo": "X"}),
         ("GET", "/api/disenos/x", None),
-        ("POST", "/api/disenos/x/exportar", {"huella": "a" * 64, "acepta_uso": True}),
+        ("POST", "/api/disenos/abc/exportar", {"diseno": contenido(), "acepta_uso": True}),
         ("POST", "/api/disenos/x/oferta", {}),
         ("POST", "/api/disenos/x/pago", {}),
         ("GET", "/api/dueno/estado", None),
@@ -459,18 +514,21 @@ def test_exportar_gasta_un_uso_por_version(entorno):
     for acepta in (True, False):
         r = exportar(e, token, d, acepta=acepta)[1]
         assert r["autorizado"] is True and r["gastado"] is False and r["usos"]["restantes"] == 1
-    assert exportar(e, token, d, "b" * 64)[1]["usos"]["restantes"] == 0
+    assert exportar(e, token, d, "B")[1]["usos"]["restantes"] == 0
 
-    code, r = exportar(e, token, d, "c" * 64)
+    code, r = exportar(e, token, d, "C")
     assert code == 403 and r["codigo"] == "SIN_USOS" and "Contacta a Rookie Makers 3D" in r["error"]
     # Sin usos sigue entrando, viendo y editando, y repite lo que ya descargó.
     assert e.caja("GET", "/api/yo", token=token)[0] == 200
     assert e.caja("GET", f"/api/disenos/{d}", token=token)[0] == 200
     assert disenar(e, token)
-    assert exportar(e, token, d, "a" * 64)[1]["autorizado"] is True
+    assert exportar(e, token, d, "A")[1]["autorizado"] is True
 
-    for mala in (None, "", "a" * 63, "Z" * 64, 5, ["a" * 64]):
-        assert exportar(e, token, d, mala)[0] == 400
+    # Un identificador mandado por el cliente no cuenta: solo el contenido.
+    code, r = e.caja("POST", f"/api/disenos/{d}/exportar", {
+        "diseno": contenido("D"), "acepta_uso": True, "huella": e.leer()["perfiles"][1]["exportaciones"][0]["huella"],
+    }, token)
+    assert code == 403 and r["codigo"] == "SIN_USOS"
     assert exportar(e, token, "no-existe")[0] in (403, 404)
     assert e.leer()["perfiles"][1]["usos_gastados"] == 2
 
@@ -483,12 +541,19 @@ def test_exportar_gasta_un_uso_por_version(entorno):
 
 def test_exportaciones_simultaneas_con_un_uso(entorno):
     e = entorno
+
+    def lento(limpio):
+        time.sleep(0.05)
+        return b"%PDF-prueba"
+
+    e.monkeypatch.setattr(e.pdf, "dibujar", lento)
     crear(e, usos=1)
     token = primer_acceso(e)
     d = disenar(e, token)
     with ThreadPoolExecutor(12) as pool:
-        r = list(pool.map(lambda i: exportar(e, token, d, f"{i:064x}"), range(12)))
-    assert sorted(code for code, _ in r) == [200] + [403] * 11
+        r = list(pool.map(lambda i: exportar(e, token, d, f"Caja {i}"), range(12)))
+    assert [code for code, _ in r].count(200) == 1
+    assert {code for code, _ in r} <= {200, 403, 429}
     assert e.leer()["perfiles"][1]["usos_gastados"] == 1
 
     crear(e, "otro@example.com", usos=1)
@@ -496,9 +561,198 @@ def test_exportaciones_simultaneas_con_un_uso(entorno):
     d = disenar(e, token)
     with ThreadPoolExecutor(12) as pool:
         r = list(pool.map(lambda _: exportar(e, token, d), range(12)))
-    assert {code for code, _ in r} == {200}
-    assert sum(data["gastado"] for _, data in r) == 1
+    assert {code for code, _ in r} <= {200, 429}
+    assert sum(data.get("gastado", False) for _, data in r) == 1
+    assert exportar(e, token, d)[1]["gastado"] is False
     assert e.leer()["perfiles"][2]["usos_gastados"] == 1
+
+
+def test_sin_turnos_tampoco_se_cobra_de_mas(entorno):
+    """El cobro final se decide dentro del bloqueo de la tienda, aunque dos PDF del mismo cliente se crucen."""
+    from contextlib import nullcontext
+    e = entorno
+    barrera = threading.Barrier(4)
+
+    def juntos(limpio):
+        barrera.wait(10)
+        return b"%PDF-prueba"
+
+    e.monkeypatch.setattr(e.pdf, "dibujar", juntos)
+    e.monkeypatch.setattr(e.pdf, "turno", lambda _: nullcontext())
+    crear(e, usos=1)
+    token = primer_acceso(e)
+    d = disenar(e, token)
+    with ThreadPoolExecutor(4) as pool:
+        r = list(pool.map(lambda i: exportar(e, token, d, f"Caja {i}"), range(4)))
+    assert sorted(code for code, _ in r) == [200, 403, 403, 403]
+    assert not any("pdf" in data for code, data in r if code != 200)
+    assert e.leer()["perfiles"][1]["usos_gastados"] == 1
+
+    crear(e, "otro@example.com", usos=2)
+    token = primer_acceso(e, "otro@example.com")
+    d = disenar(e, token)
+    with ThreadPoolExecutor(4) as pool:
+        r = list(pool.map(lambda _: exportar(e, token, d), range(4)))
+    assert [code for code, _ in r] == [200] * 4
+    assert e.leer()["perfiles"][2]["usos_gastados"] == 1
+
+
+def test_un_pdf_que_falla_no_gasta(entorno):
+    e = entorno
+    crear(e, usos=1)
+    token = primer_acceso(e)
+    d = disenar(e, token)
+
+    def falla(_limpio):
+        raise e.pdf.ErrorPdf("No se pudo preparar el PDF.", 500, "GENERADOR")
+
+    def rompe(_limpio):
+        raise RuntimeError("inesperado")
+
+    for roto in (falla, rompe):
+        with e.monkeypatch.context() as m:
+            m.setattr(e.pdf, "dibujar", roto)
+            code, r = exportar(e, token, d)
+        assert code == 500 and "pdf" not in r and "inesperado" not in r["error"]
+        assert not e.leer()["perfiles"][1].get("exportaciones")
+        assert not e.leer()["perfiles"][1].get("usos_gastados")
+
+    # Si quitan los usos o desactivan la cuenta mientras se dibuja, no hay PDF ni cobro.
+    def desactivan(_limpio):
+        data = e.leer()
+        data["perfiles"][1]["activo"] = False
+        e.venta.save_store(data)
+        return b"%PDF-prueba"
+
+    with e.monkeypatch.context() as m:
+        m.setattr(e.pdf, "dibujar", desactivan)
+        code, r = exportar(e, token, d)
+    assert code == 401 and "pdf" not in r
+    assert not e.leer()["perfiles"][1].get("usos_gastados")
+
+
+def test_la_identidad_sale_del_contenido(entorno):
+    revisar = entorno.pdf.revisar
+    base = revisar(contenido())[1]
+    assert re.fullmatch(r"[0-9a-f]{64}", base)
+    iguales = [
+        contenido(),
+        contenido(pageKey="a3"),
+        contenido(huella="x", id="otro"),
+        contenido(art={"principalColor": "#3EC4E0", "name": " A "}),
+        contenido(art={"faceAdjust": {}}),
+        contenido(params={"width": 100.0, "shape": "libre"}),
+    ]
+    assert {revisar(d)[1] for d in iguales} == {base}
+    distintos = [
+        contenido("B"),
+        contenido(art={"number": "8"}),
+        contenido(art={"warning": "x"}),
+        contenido(art={"baseColor": "#000000"}),
+        contenido(art={"faceAdjust": {"front": {"x": 0.5, "y": 0, "zoom": 1}}}),
+        contenido(art={"faceAdjust": {"front": {"x": 0, "y": 0, "zoom": 1.05}}}),
+        contenido(params={"height": 151}),
+        contenido(params={"windowTop": 28}),
+        contenido(images={"character": png(5, 4)}),
+        contenido(images={"logoBox": png()}),
+        contenido(images={"faceImages": {"back": png()}}),
+        contenido(images={"faceImages": {"top": png()}}),
+    ]
+    huellas = {revisar(d)[1] for d in distintos}
+    assert len(huellas) == len(distintos) and base not in huellas
+
+
+def test_disenos_no_validos(entorno):
+    e = entorno
+    crear(e, usos=5)
+    token = primer_acceso(e)
+    d = disenar(e, token)
+    enorme = png()
+    cabecera = bytearray(base64.b64decode(enorme.split(",")[1]))
+    cabecera[16:24] = struct.pack(">II", 60000, 60000)
+    malos = [
+        None, "texto", [], {},
+        contenido(params={"width": 5000}),
+        contenido(params={"width": "100"}),
+        contenido(params={"width": True}),
+        contenido(params={"width": float("nan")}),
+        contenido(params={"width": float("inf")}),
+        contenido("x" * 41),
+        contenido(art={"name": {"a": 1}}),
+        contenido(art={"marcoColor": "url(http://x)"}),
+        contenido(art={"faceAdjust": {"front": {"zoom": 400}}}),
+        contenido(art={"faceAdjust": [1]}),
+        contenido(images={"character": "http://169.254.169.254/x.png"}),
+        contenido(images={"character": "file:///etc/passwd"}),
+        contenido(images={"character": "data:image/svg+xml;base64,PHN2Zy8+"}),
+        contenido(images={"character": "data:image/png;base64,PHN2Zy8+"}),
+        contenido(images={"character": "data:image/png;base64,***"}),
+        contenido(images={"character": "data:image/png;base64," + base64.b64encode(bytes(cabecera)).decode()}),
+        contenido(images={"faceImages": {"back": {"src": "x"}}}),
+    ]
+    for malo in malos:
+        code, r = e.caja("POST", f"/api/disenos/{d}/exportar", {"diseno": malo, "acepta_uso": True}, token)
+        assert code in (400, 413) and r["error"], malo
+    assert not e.dibujados and not e.leer()["perfiles"][1].get("usos_gastados")
+
+    e.monkeypatch.setattr(e.pdf, "CUERPO_MAX", 2000)
+    assert exportar(e, token, d, art={"backText": "x" * 2500})[0] == 413
+    assert e.caja("POST", "/api/disenos", {"titulo": "x" * 300_000}, token)[0] == 413
+    assert exportar(e, "sin-sesion", d)[0] == 401
+    assert not e.leer()["perfiles"][1].get("usos_gastados")
+
+
+def test_limites_por_cliente_y_en_total(entorno):
+    e = entorno
+    e.monkeypatch.setattr(e.pdf, "POR_CLIENTE_MAX", 3)
+    crear(e, usos=9)
+    token = primer_acceso(e)
+    d = disenar(e, token)
+    assert [exportar(e, token, d)[0] for _ in range(5)] == [200, 200, 200, 429, 429]
+    assert e.leer()["perfiles"][1]["usos_gastados"] == 1
+
+    e.monkeypatch.setattr(e.pdf, "_LUGARES", threading.BoundedSemaphore(1))
+    e.monkeypatch.setattr(e.pdf, "ESPERA_MAX", 0.1)
+    crear(e, "otro@example.com", usos=1)
+    otro = primer_acceso(e, "otro@example.com")
+    suyo = disenar(e, otro)
+    with e.pdf.turno("alguien"):
+        with pytest.raises(e.pdf.ErrorPdf):
+            with e.pdf.turno("alguien"):
+                pass
+        code, r = exportar(e, otro, suyo)
+        assert code == 503 and "no se gastó" in r["error"]
+    assert exportar(e, otro, suyo)[1]["gastado"] is True
+
+
+con_generador = pytest.mark.skipif(
+    not shutil.which("node") or not (ROOT / "cajas-generador" / "node_modules").is_dir(),
+    reason="falta Node.js o 'npm ci' en cajas-generador",
+)
+
+
+@con_generador
+def test_pdf_real(entorno):
+    e = entorno
+    e.monkeypatch.setattr(e.pdf, "dibujar", e.dibujar_real)
+    crear(e, usos=3)
+    token = primer_acceso(e)
+    d = disenar(e, token)
+    code, r = exportar(e, token, d, "Ñandú", images={"logoBox": png(40, 20)})
+    assert code == 200, r
+    hojas = re.findall(rb"/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]", r["pdf"])
+    assert hojas == [(b"612", b"792"), (b"612", b"792"), (b"792", b"612")]
+    # 101.6 mm de ancho en la hoja 1 = tamaño real, sin escalar.
+    assert re.search(rb"q 355\.\d+ 0 0 746\.\d+ ", r["pdf"])
+
+    code, r = exportar(e, token, d, "Emoji \U0001F600")
+    assert code == 400 and r["codigo"] == "TEXTO" and "\U0001F600" in r["error"]
+    rota = "data:image/png;base64," + base64.b64encode(base64.b64decode(png().split(",")[1])[:45] + b"x" * 40).decode()
+    code, r = exportar(e, token, d, images={"character": rota})
+    assert code == 400 and r["codigo"] == "IMAGEN"
+    e.monkeypatch.setattr(e.pdf, "SEGUNDOS_MAX", 0.05)
+    assert exportar(e, token, d, "Tarda")[0] == 503
+    assert e.leer()["perfiles"][1]["usos_gastados"] == 1
 
 
 def test_si_no_se_guarda_no_se_autoriza(entorno):
@@ -557,7 +811,7 @@ def test_diseno_pagado_antes_conserva_su_descarga(entorno):
     assert r["incluido"] is True and r["autorizado"] is False
     assert exportar(e, token, d)[1]["autorizado"] is True
     assert exportar(e, token, d)[1]["autorizado"] is True
-    assert exportar(e, token, d, "b" * 64)[0] == 403
+    assert exportar(e, token, d, "B")[0] == 403
     assert e.leer()["disenos"][0]["estado"] == "pagado"
     assert not e.leer()["perfiles"][1].get("usos_gastados")
 
@@ -668,3 +922,24 @@ def test_sesion_del_erp_no_abre_cajas_ni_un_vendedor_administra_clientes(entorno
     admin = {"Authorization": "Bearer " + erp.tokens["administrador"]}
     r = erp.client.post("/api/clientes-cajas/existente/usos", json={"cambio": 5}, headers=admin)
     assert r.status_code == 200 and r.json()["historial"][0]["por"] == "administrador@example.com"
+
+
+def test_editor_de_clientes_sin_pdf():
+    """El editor de clientes usa las mismas medidas que el del personal y no trae nada que arme el PDF."""
+    raiz = Path(__file__).resolve().parents[2]
+    leer = lambda p: (raiz / p).read_text(encoding="utf-8")
+    assert leer("cajas-venta/js/dieline.js") == leer("cajas-funko/js/dieline.js")
+
+    def geometria(texto):
+        texto = texto[texto.index("  const PAGES = {"):texto.index("    const canvas = document.createElement(")]
+        for quitar in ("  const DPI = 300;\n",):
+            texto = texto.replace(quitar, "")
+        fin = min(texto.index(m) for m in ("  function fits(", "  function renderSheet(") if m in texto)
+        return texto[:fin]
+
+    assert geometria(leer("cajas-venta/js/hojas.js")) == geometria(leer("cajas-funko/js/pdf-export.js"))
+    for archivo in (raiz / "cajas-venta").rglob("*"):
+        if archivo.suffix in (".js", ".html") and archivo.name != "background-removal.js":
+            texto = archivo.read_text(encoding="utf-8")
+            assert "jspdf" not in texto.lower() and "CajasFunkoPdf" not in texto, archivo.name
+    assert "marcar(faces[key])" in leer("cajas-venta/js/artwork.js")

@@ -3,6 +3,7 @@
   "use strict";
 
   const OUTLINE_MM = 1.5;
+  const LADO_MAX = 3000;
   let removerPromise = null;
 
   function loadHtmlImage(src) {
@@ -43,6 +44,19 @@
     canvas.getContext("2d").drawImage(img, 0, 0);
     if (typeof source !== "string") URL.revokeObjectURL(url);
     return canvas;
+  }
+
+  /* Una cara completa no usa más de unos 2700 píxeles por lado. Con fotos más grandes solo pesaría más el envío. */
+  function limitar(canvas) {
+    const lado = Math.max(canvas.width, canvas.height);
+    if (lado <= LADO_MAX) return canvas;
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round((canvas.width * LADO_MAX) / lado));
+    out.height = Math.max(1, Math.round((canvas.height * LADO_MAX) / lado));
+    const ctx = out.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(canvas, 0, 0, out.width, out.height);
+    return out;
   }
 
   function imageDataOf(canvas) {
@@ -178,7 +192,7 @@
   async function processCharacter(file, hooks) {
     const onStatus = (hooks && hooks.onStatus) || function () {};
     onStatus("Leyendo el personaje…");
-    const oriented = await decodeOriented(file);
+    const oriented = limitar(await decodeOriented(file));
     let cut = oriented;
     let skipped = false;
     if (backgroundAlreadyRemoved(oriented)) {
@@ -208,7 +222,7 @@
   }
 
   async function processPlainImage(file) {
-    const canvas = await decodeOriented(file);
+    const canvas = limitar(await decodeOriented(file));
     const image = await canvasToImage(canvas);
     return { image: image, canvas: canvas };
   }

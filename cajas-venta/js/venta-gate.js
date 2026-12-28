@@ -48,16 +48,6 @@
     else estado.textContent = "Sin pagar";
   }
 
-  async function huellaDe(contenido) {
-    if (!window.crypto || !crypto.subtle) {
-      throw new Error("Para descargar el PDF abre esta página con https o en esta misma PC.");
-    }
-    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(contenido));
-    return Array.from(new Uint8Array(bytes), function (b) {
-      return b.toString(16).padStart(2, "0");
-    }).join("");
-  }
-
   function confirmar(texto) {
     const dialogo = document.getElementById("ventaDialogo");
     document.getElementById("ventaDialogoTexto").textContent = texto;
@@ -70,11 +60,28 @@
     });
   }
 
-  function pedirPermiso(huella, acepta) {
-    return api("/api/disenos/" + encodeURIComponent(disenoId) + "/exportar", {
+  /* Manda el diseño. Devuelve el PDF, o la pregunta del servidor si va a gastar un uso. */
+  async function pedirPdf(contenido, acepta) {
+    const res = await fetch(window.CajasVenta.api("/api/disenos/" + encodeURIComponent(disenoId) + "/exportar"), {
       method: "POST",
-      body: JSON.stringify({ huella: huella, acepta_uso: acepta }),
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token() },
+      body: JSON.stringify({ diseno: contenido, acepta_uso: acepta }),
+    }).catch(function () {
+      throw new Error("Se cortó la conexión. Vuelve a descargarlo: si ya se contó el uso, no se cuenta otra vez.");
     });
+    if (res.ok && (res.headers.get("Content-Type") || "").indexOf("application/pdf") === 0) {
+      const datos = JSON.parse(res.headers.get("X-Cajas-Resultado") || "{}");
+      const nombre = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "");
+      return Object.assign(datos, { blob: await res.blob(), nombre: nombre ? nombre[1] : "caja-funko.pdf" });
+    }
+    const datos = await res.json().catch(function () { return {}; });
+    if (datos.usos) pintarUsos(datos.usos);
+    if (!res.ok) {
+      throw new Error(datos.error || (res.status === 413
+        ? "El diseño pesa demasiado. Usa imágenes más ligeras. No se gastó ningún uso."
+        : "No se pudo preparar el PDF. Inténtalo de nuevo; si ya se contó el uso, no se cuenta otra vez."));
+    }
+    return datos;
   }
 
   function guardarArchivo(blob, nombre) {
@@ -89,37 +96,49 @@
     }, 60000);
   }
 
-  function controlarExportacion() {
-    if (!window.CajasFunkoPdf || window.CajasFunkoPdf.__ventaEnvuelto) return;
-    const original = window.CajasFunkoPdf.exportPdf;
-    window.CajasFunkoPdf.exportPdf = async function (opts) {
-      const huella = await huellaDe(opts.contenido);
-      let permiso = await pedirPermiso(huella, false);
-      pintarUsos(permiso.usos);
-      const pendiente = !permiso.autorizado;
-      if (pendiente) {
-        const quedan = permiso.usos.restantes;
-        const acepta = await confirmar(permiso.incluido
-          ? "Este diseño ya estaba pagado. Descargarlo así no gasta usos, pero si después lo cambias, cada versión nueva gastará 1 uso."
-          : "Se gastará 1 uso. Te " + (quedan === 1 ? "queda 1 y después te quedarán 0" : "quedan " + quedan + " y después te quedarán " + (quedan - 1)) +
-            ". Podrás volver a descargar este mismo diseño sin gastar otro; si lo cambias, gastará uno nuevo.");
-        if (!acepta) {
-          const err = new Error("Descarga cancelada. No se gastó ningún uso.");
-          err.code = "CANCELADO";
-          throw err;
-        }
-      }
-      // El PDF se arma antes de gastar el uso: si falla, el cliente no pierde nada.
-      const result = await original.call(this, Object.assign({}, opts, { download: false }));
-      if (pendiente) {
-        permiso = await pedirPermiso(huella, true);
-        pintarUsos(permiso.usos);
-      }
-      guardarArchivo(result.blob, result.filename);
-      return result;
-    };
-    window.CajasFunkoPdf.__ventaEnvuelto = true;
+  function pregunta(usos, incluido) {
+    if (incluido) {
+      return "Este diseño ya estaba pagado. Descargarlo así no gasta usos, pero si después lo cambias, cada versión nueva gastará 1 uso.";
+    }
+    const quedan = usos.restantes;
+    return "Se gastará 1 uso. Te " + (quedan === 1 ? "queda 1 y después te quedarán 0" : "quedan " + quedan + " y después te quedarán " + (quedan - 1)) +
+      ". Podrás volver a descargar este mismo diseño sin gastar otro; si lo cambias, gastará uno nuevo.";
   }
+
+  async function aceptar(usos, incluido) {
+    if (!(await confirmar(pregunta(usos, incluido)))) throw new Error("Descarga cancelada. No se gastó ningún uso.");
+  }
+
+  window.CajasVentaPdf = {
+    descargar: async function (contenido, avisar) {
+      if (!diseno) throw new Error("Todavía se está abriendo el diseño. Inténtalo de nuevo.");
+      // Un diseño que nunca se ha descargado siempre gasta: se pregunta antes de enviarlo para no mandarlo dos veces.
+      let acepta = false;
+      if (!diseno.descargado) {
+        // Rookie Makers pudo darle usos con la página ya abierta.
+        diseno = await api("/api/disenos/" + encodeURIComponent(disenoId));
+        pintar();
+      }
+      if (!diseno.descargado) {
+        if (!diseno.incluido && diseno.usos.restantes < 1) throw new Error(SIN_USOS);
+        await aceptar(diseno.usos, diseno.incluido);
+        acepta = true;
+      }
+      avisar("Preparando el PDF. Puede tardar hasta un minuto…");
+      let r = await pedirPdf(contenido, acepta);
+      if (!r.blob && r.requiere_confirmacion) {
+        await aceptar(r.usos, r.incluido);
+        avisar("Preparando el PDF. Puede tardar hasta un minuto…");
+        r = await pedirPdf(contenido, true);
+      }
+      if (!r.blob) throw new Error("No se pudo preparar el PDF. Inténtalo de nuevo.");
+      diseno.descargado = true;
+      diseno.incluido = false;
+      pintarUsos(r.usos);
+      guardarArchivo(r.blob, r.nombre);
+      return r.nombre;
+    },
+  };
 
   async function cargar() {
     if (!token() || !disenoId) {
@@ -153,8 +172,6 @@
       document.getElementById("ventaMsg").textContent = err.message;
     }
   });
-
-  controlarExportacion();
 
   cargar().catch(function () {
     location.href = window.CajasVenta.href("");

@@ -1,0 +1,9 @@
+{
+  "name": "cajas-generador",
+  "private": true,
+  "description": "Dibuja en el servidor el PDF final de la app de cajas.",
+  "type": "module",
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1"
+  }
+}

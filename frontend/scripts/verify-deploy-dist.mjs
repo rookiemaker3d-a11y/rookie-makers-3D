@@ -20,3 +20,8 @@ for (const [p, label] of [
     process.exit(1)
   }
 }
+
+if (fs.existsSync(path.join(root, 'deploy-dist', 'app', 'cajas-funko'))) {
+  console.error('deploy-dist no debe incluir app/cajas-funko: es solo para el personal')
+  process.exit(1)
+}

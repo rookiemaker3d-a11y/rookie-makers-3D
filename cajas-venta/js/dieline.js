@@ -20,33 +20,76 @@
       dustBottom: 19.2,
       dustSide: 12.1,
     },
+    alargada: {
+      id: "alargada",
+      nombre: "Alargada",
+      shape: "alargada",
+      width: 100,
+      height: 200,
+      depth: 150,
+      windowW: 194.05,
+      windowH: 131.333,
+      windowLeft: 27,
+      windowTop: 36,
+      flap: 150,
+      tuck: 12.2,
+      glue: 10.8,
+      dustTop: 16.6,
+      dustBottom: 19.2,
+      dustSide: 12.1,
+    },
+    cuadrada: {
+      id: "cuadrada",
+      nombre: "Cuadrada grande",
+      shape: "cuadrada",
+      width: 150,
+      height: 225,
+      depth: 150,
+      windowW: 230.55,
+      windowH: 147.75,
+      windowLeft: 40.5,
+      windowTop: 40.5,
+      flap: 150,
+      tuck: 12.2,
+      glue: 10.8,
+      dustTop: 16.6,
+      dustBottom: 19.2,
+      dustSide: 12.1,
+    },
     six: {
       id: "six",
       nombre: "Funko 6\"",
       width: 165,
       height: 230,
       depth: 140,
-      windowW: 98,
-      windowH: 158,
-      windowLeft: 44,
-      windowTop: 36,
+      windowW: 233.43,
+      windowH: 151.033,
+      windowLeft: 44.55,
+      windowTop: 41.4,
       flap: 140,
-      tuck: 17,
-      glue: 18,
+      tuck: 12.2,
+      glue: 10.8,
+      dustTop: 16.6,
+      dustBottom: 19.2,
+      dustSide: 12.1,
     },
     ten: {
       id: "ten",
       nombre: "Funko 10\"",
+      shape: "cuadrada",
       width: 212,
       height: 330,
       depth: 212,
-      windowW: 128,
-      windowH: 230,
-      windowLeft: 48,
-      windowTop: 50,
+      windowW: 325.844,
+      windowH: 216.7,
+      windowLeft: 57.24,
+      windowTop: 59.4,
       flap: 212,
-      tuck: 22,
-      glue: 20,
+      tuck: 12.2,
+      glue: 10.8,
+      dustTop: 16.6,
+      dustBottom: 19.2,
+      dustSide: 12.1,
     },
     custom: {
       id: "custom",
@@ -93,7 +136,7 @@
     const dustTop = clamp(num(raw.dustTop, base.dustTop * (depth / base.depth)), 6, depth);
     const dustBottom = clamp(num(raw.dustBottom, base.dustBottom * (depth / base.depth)), 6, depth);
     const dustSide = clamp(num(raw.dustSide, base.dustSide * (width / base.width)), 6, width);
-    return {
+    const result = {
       width,
       height,
       depth,
@@ -109,6 +152,40 @@
       dustSide,
       dust: dustTop,
     };
+    if (raw.shape === "alargada" || raw.shape === "cuadrada" || raw.shape === "libre") {
+      result.shape = raw.shape;
+    }
+    return result;
+  }
+
+  function roundMm(n) {
+    return Math.round(n * 1000) / 1000;
+  }
+
+  // Cambia las medidas y adapta la ventana que pasa del frente al lado derecho.
+  function resizeParams(raw, changes) {
+    const previous = buildLayout(raw);
+    const p = previous.params;
+    const width = roundMm(clamp(num(changes.width, p.width), 30, 600));
+    const height = roundMm(clamp(num(changes.height, p.height), 30, 800));
+    const depth = roundMm(clamp(num(changes.depth, p.depth), 20, 500));
+    function mapX(x) {
+      if (x <= p.width) return x * width / p.width;
+      return width + (x - p.width) * depth / p.depth;
+    }
+    const start = previous.window.x - previous.faces.front.x;
+    const end = start + previous.window.w;
+    const next = Object.assign({}, p, {
+      width: width,
+      height: height,
+      depth: depth,
+      windowLeft: roundMm(mapX(start)),
+      windowW: roundMm(mapX(end) - mapX(start)),
+      windowTop: roundMm(p.windowTop * height / p.height),
+      windowH: roundMm(p.windowH * height / p.height),
+    });
+    if (depth !== p.depth) next.flap = depth;
+    return normalizeParams(next);
   }
 
   function rectPoly(x, y, w, h) {
@@ -337,7 +414,8 @@
     ctx.translate(ox, oy);
     ctx.scale(scale, scale);
 
-    ctx.fillStyle = "#f4efe4";
+    const erpColors = global.CajasErpColors ? global.CajasErpColors() : null;
+    ctx.fillStyle = erpColors ? erpColors.panel : "#f4efe4";
     layout.panels.forEach((panel) => {
       drawPoly(ctx, panel.poly);
       ctx.fill();
@@ -434,6 +512,7 @@
   global.CajasFunkoDieline = {
     PRESETS,
     normalizeParams,
+    resizeParams,
     buildLayout,
     drawDieline,
     drawCoverImage,

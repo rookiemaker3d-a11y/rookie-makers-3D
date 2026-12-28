@@ -1,9 +1,16 @@
-/* Plantillas por cara: fondo, figura, bandas, textos y logos. */
+/* Vista previa de cada cara: fondo, figura, bandas, textos y logos, en baja resolución y con marca de agua.
+   El PDF final lo dibuja el servidor (cajas-generador) con el código del editor del ERP. */
 (function (global) {
   "use strict";
 
-  const DPI = 300;
-  const PX = DPI / 25.4;
+  const PREVIEW_PX = 90 / 25.4;
+  const PREVIEW_MAX = 800;
+  const PRINT_PX = 300 / 25.4;
+  const FONT = '"Liberation Sans", sans-serif';
+  const MARCA = "VISTA PREVIA · ROOKIE MAKERS 3D";
+  let PX = PREVIEW_PX;
+  // Píxeles por milímetro del PDF: el contorno y el ajuste de textos se calculan como allá para que se vean igual.
+  let FINAL_PX = PRINT_PX;
   const TOP_BAND = 22;
   const BOTTOM_BAND = 18;
   const LEFT_STRIP = 22;
@@ -189,10 +196,10 @@
     let size = startPx;
     const w = weight || "700";
     const floor = minPx == null ? 7 : minPx;
-    ctx.font = w + " " + size + "px sans-serif";
+    ctx.font = w + " " + size + "px " + FONT;
     while (size > floor && ctx.measureText(text).width > maxW) {
-      size -= 1;
-      ctx.font = w + " " + size + "px sans-serif";
+      size -= PX / FINAL_PX;
+      ctx.font = w + " " + size + "px " + FONT;
     }
     return size;
   }
@@ -216,11 +223,11 @@
   function drawWrapped(ctx, text, x, y, maxW, startPx, minPx, weight, lineGap) {
     let size = startPx;
     const w = weight || "600";
-    ctx.font = w + " " + size + "px sans-serif";
+    ctx.font = w + " " + size + "px " + FONT;
     let lines = wrapLines(ctx, text, maxW);
     while (size > minPx && lines.some(function (line) { return ctx.measureText(line).width > maxW; })) {
-      size -= 1;
-      ctx.font = w + " " + size + "px sans-serif";
+      size -= PX / FINAL_PX;
+      ctx.font = w + " " + size + "px " + FONT;
       lines = wrapLines(ctx, text, maxW);
     }
     const gap = lineGap || size * 1.15;
@@ -233,7 +240,7 @@
   function drawOutlinedText(ctx, text, x, y, fill, stroke) {
     ctx.lineJoin = "round";
     ctx.miterLimit = 2;
-    ctx.lineWidth = Math.max(2, ptPx(1.1));
+    ctx.lineWidth = Math.max(0.6, ptPx(1.1));
     ctx.strokeStyle = stroke;
     ctx.strokeText(text, x, y);
     ctx.fillStyle = fill;
@@ -300,7 +307,7 @@
     ctx.restore();
     faceCanvas.__windowMask = mask;
     faceCanvas.__figureMask = figureCanvas || null;
-    faceCanvas.__windowEdge = makeWindowEdge(mask, Math.max(2, Math.round(0.35 * PX)));
+    faceCanvas.__windowEdge = makeWindowEdge(mask, Math.max(0.6, Math.round(0.35 * PX)));
   }
 
   function makeWindowEdge(mask, radius) {
@@ -401,7 +408,7 @@
     }
     paintBands(ctx);
 
-    const outlinePx = 1.5 * PX;
+    const outlinePx = 1.5 * FINAL_PX;
     let figure = null;
     const fig = figureOf(art, "front");
     if (fig) {
@@ -433,7 +440,7 @@
       ctx.arc(numberCx, frame + topH / 2, numberR, 0, Math.PI * 2);
       ctx.fillStyle = "#ffffff";
       ctx.fill();
-      ctx.lineWidth = Math.max(2, mm(0.45));
+      ctx.lineWidth = Math.max(0.6, mm(0.45));
       ctx.strokeStyle = marco;
       ctx.stroke();
       ctx.fillStyle = marco;
@@ -492,7 +499,7 @@
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fillStyle = marco;
       ctx.fill();
-      ctx.lineWidth = Math.max(2, mm(0.4));
+      ctx.lineWidth = Math.max(0.6, mm(0.4));
       ctx.strokeStyle = "#ffffff";
       ctx.stroke();
       ctx.fillStyle = inkOn(marco);
@@ -518,8 +525,8 @@
       ctx.textBaseline = "middle";
       let size = fitText(ctx, name, nameMax, Math.min(mm(12), zoneW * 0.7) * shift.zoom, "700", ptPx(6));
       while (size > ptPx(6) && size * 1.2 > zoneW) {
-        size -= 1;
-        ctx.font = "700 " + size + "px sans-serif";
+        size -= PX / FINAL_PX;
+        ctx.font = "700 " + size + "px " + FONT;
       }
       ctx.fillStyle = marco;
       ctx.fillText(name, 0, 0);
@@ -550,7 +557,7 @@
         w: box.w - frame * 2 - mm(12),
         h: box.h - frame - textH - mm(8),
       };
-      drawFigure(ctx, fig, zone, "contain", transformOf(art, "left"), 1.5 * PX);
+      drawFigure(ctx, fig, zone, "contain", transformOf(art, "left"), 1.5 * FINAL_PX);
     }
     const title = String(art.name || "").toUpperCase();
     const ink = "#ffffff";
@@ -569,7 +576,7 @@
       ctx.arc(box.w / 2, cy, r, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(255,255,255,0.92)";
       ctx.fill();
-      ctx.lineWidth = Math.max(2, mm(0.45));
+      ctx.lineWidth = Math.max(0.6, mm(0.45));
       ctx.strokeStyle = "#ffffff";
       ctx.stroke();
       ctx.fillStyle = "#1a1a1a";
@@ -597,7 +604,7 @@
       ctx.beginPath();
       ctx.rect(mm(FRAME), mm(FRAME), box.w - mm(FRAME * 2), box.h - mm(FRAME * 2));
       ctx.clip();
-      drawFigure(ctx, fig, zone, "back", transformOf(art, "back"), 1.5 * PX);
+      drawFigure(ctx, fig, zone, "back", transformOf(art, "back"), 1.5 * FINAL_PX);
       ctx.restore();
     }
     const title = String(art.name || "").toUpperCase();
@@ -616,7 +623,7 @@
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.strokeStyle = ink;
-      ctx.lineWidth = Math.max(2, mm(0.55));
+      ctx.lineWidth = Math.max(0.6, mm(0.55));
       ctx.stroke();
       ctx.fillStyle = ink;
       ctx.textAlign = "center";
@@ -628,7 +635,7 @@
     const secondName = String(art.character2Name || art.backText || "").trim();
     if (second) {
       const zone = { x: box.w - mm(46), y: box.h - mm(62), w: mm(36), h: mm(42) };
-      drawFigure(ctx, second, zone, "contain", transformOf(art, "back2"), 1.2 * PX);
+      drawFigure(ctx, second, zone, "contain", transformOf(art, "back2"), 1.2 * FINAL_PX);
     }
     if (secondName) {
       ctx.textAlign = "center";
@@ -669,7 +676,7 @@
       ctx.beginPath();
       ctx.rect(mm(FRAME), mm(FRAME), canvas.width - mm(FRAME * 2), canvas.height - mm(FRAME));
       ctx.clip();
-      drawFigure(ctx, head, zone, "lid", transformOf(art, "top"), 1.5 * PX);
+      drawFigure(ctx, head, zone, "lid", transformOf(art, "top"), 1.5 * FINAL_PX);
       ctx.restore();
     }
     canvas.__fit = "contain-face";
@@ -713,16 +720,59 @@
     return canvas;
   }
 
+  function marcar(canvas) {
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    const size = Math.max(10, Math.min(w, h) * 0.075);
+    ctx.save();
+    // Solo sobre lo dibujado: la ventana sigue transparente.
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(-Math.PI / 6);
+    ctx.font = "700 " + size + "px " + FONT;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = size / 7;
+    ctx.strokeStyle = "rgba(15, 25, 45, 0.42)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
+    const ancho = ctx.measureText(MARCA).width + size * 1.6;
+    const alto = size * 2.7;
+    const alcance = Math.hypot(w, h) / 2;
+    for (let fila = -Math.ceil(alcance / alto); fila * alto <= alcance; fila++) {
+      const corrido = fila % 2 ? ancho / 2 : 0;
+      for (let x = -Math.ceil(alcance / ancho) * ancho - corrido; x <= alcance + ancho; x += ancho) {
+        ctx.strokeText(MARCA, x, fila * alto);
+        ctx.fillText(MARCA, x, fila * alto);
+      }
+    }
+    ctx.restore();
+  }
+
   function composeAll(layout, art) {
-    return {
+    const p = layout.params;
+    FINAL_PX = PRINT_PX;
+    if (p.width !== 100 || p.height !== 150 || p.depth !== 100) {
+      const largest = Math.max(p.width * p.height, p.depth * p.height, p.width * p.depth);
+      FINAL_PX = Math.min(PRINT_PX, Math.sqrt(4500000 / largest));
+    }
+    PX = Math.min(PREVIEW_PX, PREVIEW_MAX / Math.max(p.width, p.height, p.depth));
+    const faces = {
       front: composeFront(layout, art),
       right: composeWindowSide(layout, art),
       left: composeOtherSide(layout, art),
       back: composeBack(layout, art),
       top: composeLid(layout, art),
-      lid: composeLid(layout, art),
       bottom: composeBase(layout, art),
     };
+    faces.lid = faces.top;
+    ["front", "right", "left", "back", "top", "bottom"].forEach(function (key) {
+      marcar(faces[key]);
+      marcar(faces[key].__figureMask);
+    });
+    return faces;
   }
 
   function makeSampleCharacter() {
@@ -834,12 +884,12 @@
     ctx.strokeStyle = "#1a1a1a";
     ctx.stroke();
     ctx.fillStyle = "#1a1a1a";
-    ctx.font = "700 78px sans-serif";
+    ctx.font = "700 78px " + FONT;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("ROOKIE", 320, 130);
     ctx.fillStyle = "#e0b000";
-    ctx.font = "800 92px sans-serif";
+    ctx.font = "800 92px " + FONT;
     ctx.fillText("POP", 320, 220);
     return c;
   }
@@ -853,26 +903,16 @@
     ctx.fillStyle = "#1d3d32";
     ctx.fillRect(70, 70, 280, 280);
     ctx.fillStyle = "#f6efe4";
-    ctx.font = "700 42px sans-serif";
+    ctx.font = "700 42px " + FONT;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("ROOKIE", 210, 185);
-    ctx.font = "600 28px sans-serif";
+    ctx.font = "600 28px " + FONT;
     ctx.fillText("MAKERS 3D", 210, 235);
     return c;
   }
 
   global.CajasFunkoArtwork = {
-    DPI: DPI,
-    PX: PX,
-    TOP_BAND: TOP_BAND,
-    BOTTOM_BAND: BOTTOM_BAND,
-    LEFT_STRIP: LEFT_STRIP,
-    FRAME: FRAME,
-    WINDOW_LEFT: WINDOW_LEFT,
-    WINDOW_TOP: WINDOW_TOP,
-    cover: cover,
-    drawFigure: drawFigure,
     composeAll: composeAll,
     makeSampleCharacter: makeSampleCharacter,
     makeSampleBackground: makeSampleBackground,

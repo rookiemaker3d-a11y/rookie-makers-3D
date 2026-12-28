@@ -3,6 +3,12 @@
   "buildCommand": "npm run build",
   "outputDirectory": "deploy-dist",
   "rewrites": [
+    { "source": "/app/cajas-funko", "destination": "/app/index.html" },
+    { "source": "/app/cajas-funko/:path+", "destination": "https://api.rookiemakers3d.com/app/cajas-funko/:path+" },
+    { "source": "/cajas-venta-api/:path*", "destination": "https://api.rookiemakers3d.com/cajas-venta-api/:path*" },
+    { "source": "/cajas-venta", "destination": "https://api.rookiemakers3d.com/cajas-venta/" },
+    { "source": "/cajas-venta/", "destination": "https://api.rookiemakers3d.com/cajas-venta/" },
+    { "source": "/cajas-venta/:path+", "destination": "https://api.rookiemakers3d.com/cajas-venta/:path+" },
     { "source": "/app/assets/:path*", "destination": "/app/assets/:path*" },
     { "source": "/app/logos/:path*", "destination": "/app/logos/:path*" },
     { "source": "/app", "destination": "/app/index.html" },

@@ -51,16 +51,55 @@ services:
       WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      # Mismas cuentas que la app de cajas (servicio cajas)
+      CAJAS_VENTA_DATA_DIR: /datos-cajas
     volumes:
       # Persistir archivos subidos (cotizaciones, etc.) en el servidor
       - backend_uploads:/app/uploads
       # Persistir web-assets subidos desde el ERP (Editor web)
       - web_assets:/app/web-assets
+      - cajas_data:/datos-cajas
     expose:
       - "8000"
     # Localhost: Vite (npm run dev) proxy a la API. Si 8002 esta ocupado, define BACKEND_HOST_PORT en .env
     ports:
       - "127.0.0.1:${BACKEND_HOST_PORT:-8002}:8000"
+
+  # App de cajas para clientes. Sin puerto propio: solo se entra por Nginx (servicio frontend), en /cajas-venta/.
+  cajas:
+    build:
+      context: .
+      dockerfile: cajas-venta/Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      CAJAS_VENTA_PRODUCCION: "1"
+      CAJAS_VENTA_DATA_DIR: /datos-cajas
+      # Cifra los datos de Google Authenticator. Sin ella esta app no enciende; el ERP sí. Guárdala con tu respaldo.
+      CAJAS_VENTA_TOTP_KEY: ${CAJAS_VENTA_TOTP_KEY:-}
+      # Cloudflare corta a los 100 segundos: 30 de espera + 60 de armado.
+      CAJAS_PDF_SEGUNDOS: ${CAJAS_PDF_SEGUNDOS:-60}
+      CAJAS_PDF_SIMULTANEOS: ${CAJAS_PDF_SIMULTANEOS:-2}
+    volumes:
+      - cajas_data:/datos-cajas
+    expose:
+      - "8091"
+    # Que muchos PDF a la vez no dejen sin memoria ni procesador al ERP.
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    cpu_shares: 512
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/api/salud', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
 
   frontend:
     build:
@@ -119,5 +158,6 @@ volumes:
   postgres_data:
   backend_uploads:
   web_assets:
+  cajas_data:
   n8n_data:
   ollama_data:

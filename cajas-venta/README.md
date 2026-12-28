@@ -16,7 +16,9 @@ O:
 python servidor.py
 ```
 
-Luego abre [http://127.0.0.1:8091/](http://127.0.0.1:8091/). El servidor solo escucha en esta PC. No se publica a internet.
+Luego abre [http://127.0.0.1:8091/](http://127.0.0.1:8091/). Así, el servidor solo escucha en esta PC.
+
+En producción corre en Docker (servicio `cajas` de `docker-compose.yml`), sin puerto propio: se entra por el dominio del ERP, en `/cajas-venta/`. Los pasos están en `docs/subir-rookie-hostinger.md`.
 
 ## Qué hace
 
@@ -26,16 +28,27 @@ Luego abre [http://127.0.0.1:8091/](http://127.0.0.1:8091/). El servidor solo es
 - Descargar el PDF de un diseño gasta 1 uso. Volver a descargar el mismo diseño sin cambios es gratis; si cambia, gasta otro. Sin usos, el cliente puede entrar, ver y editar, pero no descargar.
 - Los pagos se hacen fuera de la app. Las pantallas y rutas de precio, ofertas y transferencia están apagadas con `PAGOS_EN_APP = False` en `servidor.py` y en `backend/app/api/clientes_cajas_routes.py`. El código y los registros se conservan. Un diseño que ya estaba marcado como pagado conserva una descarga sin gastar usos.
 
-**Límite conocido:** el PDF se arma en el navegador del cliente. El servidor cuenta los usos sin errores, pero una persona con conocimientos técnicos puede llamar al generador directamente y saltarse la cuenta. Para cerrarlo habría que generar el PDF en el servidor.
+## El PDF final
+
+- Lo arma el servidor con `cajas-generador/`, que usa el mismo dibujo y las mismas medidas que el editor del personal (`cajas-funko/js`). El navegador del cliente ya no trae ningún generador de PDF.
+- El servidor revisa el diseño, arma el PDF y cuenta el uso en la misma operación. Reconoce el diseño por su contenido, no por un dato que mande el navegador. Si el PDF falla, no se gasta nada.
+- Lo que el cliente ve es una vista previa en baja resolución y con marca de agua. El archivo de proyecto que puede guardar solo trae sus propias imágenes y ajustes.
+- Límites: 45 MB por diseño, 25 MB y 8000 píxeles por lado en cada imagen, un PDF a la vez por cliente y dos en total. Se cambian con `CAJAS_PDF_CUERPO_MB`, `CAJAS_PDF_SEGUNDOS` y `CAJAS_PDF_SIMULTANEOS`.
+
+**Límite conocido:** el código de la vista previa corre en el navegador. Alguien con conocimientos técnicos podría modificarlo para dibujar sus propias imágenes sin marca y en más resolución. La app no ofrece ese camino, pero ningún editor que dibuje en el navegador puede impedirlo del todo.
 
 ## Requisitos
 
 ```bat
 python -m pip install -r requirements.txt
+cd ..\cajas-generador
+npm ci
 ```
+
+El generador de PDF necesita Node 20 o más nuevo.
 
 `cryptography` cifra la clave de Google Authenticator de cada cliente mientras está guardada. La clave de cifrado se crea sola en `%LOCALAPPDATA%\RookieERP\cajas-venta-totp.key`, fuera de `data/`; también se puede dar en la variable `CAJAS_VENTA_TOTP_KEY`. Si se pierde, los clientes que ya terminaron su primer acceso siguen entrando igual, y a los que no, se les muestra un código nuevo.
 
 El dueño entra en [http://127.0.0.1:8091/dueno.html](http://127.0.0.1:8091/dueno.html) y crea un PIN la primera vez. El PIN y los perfiles quedan en `data/`, que no se sube al repositorio.
 
-Las medidas, la geometría y el PDF son los mismos del editor original.
+`js/dieline.js` debe ser igual al de `cajas-funko/js`; una prueba lo revisa.

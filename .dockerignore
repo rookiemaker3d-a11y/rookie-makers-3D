@@ -10,3 +10,6 @@ imagenes
 *.zip
 **/*.mp4
 **/*.mov
+**/__pycache__
+cajas-venta/data
+cajas-venta/config-transferencia.json

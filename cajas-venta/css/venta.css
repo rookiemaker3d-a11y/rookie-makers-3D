@@ -1,3 +1,14 @@
+@font-face {
+  font-family: "Liberation Sans";
+  src: url("../fuentes/LiberationSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+}
+@font-face {
+  font-family: "Liberation Sans";
+  src: url("../fuentes/LiberationSans-Bold.woff2") format("woff2");
+  font-weight: 700;
+}
+
 html, body.venta-editor {
   height: 100%;
 }
