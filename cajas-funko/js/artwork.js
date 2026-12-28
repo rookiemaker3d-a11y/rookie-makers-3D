@@ -3,7 +3,8 @@
   "use strict";
 
   const DPI = 300;
-  const PX = DPI / 25.4;
+  const BASE_PX = DPI / 25.4;
+  let PX = BASE_PX;
   const TOP_BAND = 22;
   const BOTTOM_BAND = 18;
   const LEFT_STRIP = 22;
@@ -714,15 +715,26 @@
   }
 
   function composeAll(layout, art) {
-    return {
-      front: composeFront(layout, art),
-      right: composeWindowSide(layout, art),
-      left: composeOtherSide(layout, art),
-      back: composeBack(layout, art),
-      top: composeLid(layout, art),
-      lid: composeLid(layout, art),
-      bottom: composeBase(layout, art),
-    };
+    const p = layout.params;
+    PX = BASE_PX;
+    if (p.width !== 100 || p.height !== 150 || p.depth !== 100) {
+      const largest = Math.max(p.width * p.height, p.depth * p.height, p.width * p.depth);
+      // Limita la memoria de las cajas grandes; las medidas físicas no cambian.
+      PX = Math.min(BASE_PX, Math.sqrt(4500000 / largest));
+    }
+    try {
+      return {
+        front: composeFront(layout, art),
+        right: composeWindowSide(layout, art),
+        left: composeOtherSide(layout, art),
+        back: composeBack(layout, art),
+        top: composeLid(layout, art),
+        lid: composeLid(layout, art),
+        bottom: composeBase(layout, art),
+      };
+    } finally {
+      PX = BASE_PX;
+    }
   }
 
   function makeSampleCharacter() {

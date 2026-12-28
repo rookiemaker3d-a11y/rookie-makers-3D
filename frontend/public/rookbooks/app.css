@@ -215,3 +215,74 @@ html.erp-integrated :focus-visible { outline:2px solid var(--rx-accent); outline
 @media screen and (min-width:1500px) {
   html.erp-integrated #view-dashboard > .grid-kpi { grid-template-columns:repeat(5,minmax(0,1fr)); }
 }
+@media screen {
+
+/* Desplegables del ERP: colores uniformes en modo claro y oscuro */
+html.erp-integrated,
+html.erp-integrated[data-theme="dark"] {
+  color-scheme: dark;
+  --erp-select-bg: #0f172a;
+  --erp-select-text: #f8fafc;
+  --erp-select-border: #475569;
+  --erp-select-focus: #60a5fa;
+  --erp-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2393c5fd' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+html.erp-integrated[data-theme="light"] {
+  color-scheme: light;
+  --erp-select-bg: #ffffff;
+  --erp-select-text: #0f172a;
+  --erp-select-border: #94a3b8;
+  --erp-select-focus: #2563eb;
+  --erp-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231d4ed8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+html.erp-integrated select {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 2.25em;
+  line-height: 1.35;
+  color: var(--erp-select-text) !important;
+  -webkit-text-fill-color: var(--erp-select-text) !important;
+  background-color: var(--erp-select-bg) !important;
+  border: 1px solid var(--erp-select-border);
+  border-radius: 10px;
+  color-scheme: inherit;
+}
+html.erp-integrated select:not([multiple]) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-left: 10px;
+  padding-right: 34px !important;
+  background-image: var(--erp-select-arrow) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  background-size: 16px 16px !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+html.erp-integrated select:focus-visible {
+  outline: 2px solid var(--erp-select-focus);
+  outline-offset: 1px;
+}
+html.erp-integrated select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+html.erp-integrated select option,
+html.erp-integrated select optgroup {
+  background-color: var(--erp-select-bg) !important;
+  color: var(--erp-select-text) !important;
+  -webkit-text-fill-color: var(--erp-select-text) !important;
+}
+html.erp-integrated select option:checked {
+  background-color: #1d4ed8 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html.erp-integrated select option:disabled {
+  opacity: 0.6;
+}
+
+}

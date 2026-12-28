@@ -71,29 +71,116 @@
     $("statusLine").textContent = msg;
   }
 
+  const DIMENSION_INPUTS = {
+    widthMm: "width",
+    heightMm: "height",
+    depthMm: "depth",
+    windowW: "windowW",
+    windowH: "windowH",
+    flapMm: "flap",
+    glueMm: "glue",
+  };
+
+  const FACE_AXES = {
+    front: ["width", "height"],
+    back: ["width", "height"],
+    left: ["depth", "height"],
+    right: ["depth", "height"],
+    top: ["width", "depth"],
+    bottom: ["width", "depth"],
+  };
+  const SIZE_FACE_NAMES = {
+    front: "Frente",
+    left: "Lado izquierdo",
+    right: "Lado derecho",
+    back: "Atrás",
+    top: "Tapa",
+    bottom: "Base",
+  };
+  const DIMENSION_LIMITS = {
+    width: [30, 600],
+    height: [30, 800],
+    depth: [20, 500],
+  };
+
   function readInputs() {
-    state.params = Dieline.normalizeParams({
-      width: $("widthMm").value,
-      height: $("heightMm").value,
-      depth: $("depthMm").value,
-      windowW: $("windowW").value,
-      windowH: $("windowH").value,
-      flap: $("flapMm").value,
-      glue: $("glueMm").value,
+    const raw = Object.assign({}, state.params);
+    Object.keys(DIMENSION_INPUTS).forEach(function (id) {
+      const value = $(id).value;
+      if (value !== "" && Number.isFinite(Number(value))) raw[DIMENSION_INPUTS[id]] = value;
     });
+    state.params = Dieline.normalizeParams(raw);
     layout = Dieline.buildLayout(state.params);
   }
 
-  function writeInputs() {
+  function writeInputs(keepFocus) {
     const p = Dieline.normalizeParams(state.params);
-    $("widthMm").value = p.width;
-    $("heightMm").value = p.height;
-    $("depthMm").value = p.depth;
-    $("windowW").value = p.windowW;
-    $("windowH").value = p.windowH;
-    $("flapMm").value = p.flap;
-    $("glueMm").value = p.glue;
+    Object.keys(DIMENSION_INPUTS).forEach(function (id) {
+      if (keepFocus && document.activeElement === $(id)) return;
+      $(id).value = p[DIMENSION_INPUTS[id]];
+    });
     state.params = p;
+  }
+
+  function sizeFace() {
+    return FACE_AXES[state.adjustTarget] ? state.adjustTarget : "front";
+  }
+
+  function shapeChanges(changes, axis) {
+    const next = Object.assign({}, changes);
+    if (state.params.shape === "cuadrada" && (axis === "width" || axis === "depth")) {
+      const value = Math.min(500, Math.max(30, Number(changes[axis])));
+      next.width = value;
+      next.depth = value;
+    }
+    return next;
+  }
+
+  function syncSizeControls() {
+    if (!$("customFaceSize")) return;
+    const p = state.params;
+    const custom = state.preset === "custom";
+    $("customFaceSize").hidden = !custom;
+    const preset = Dieline.PRESETS[state.preset];
+    const shape = custom ? p.shape : preset && preset.shape;
+    let note = "";
+    if (state.preset === "estandar") {
+      note = "Caja estándar de 100 × 150 × 100 mm.";
+    } else if (shape === "alargada") {
+      note = "Caja alargada: el ancho aumenta en los lados izquierdo y derecho. El alto aumenta en frente, atrás y ambos lados. La tapa y la base acompañan a los lados.";
+    } else if (shape === "cuadrada") {
+      note = "Caja cuadrada: frente, atrás y ambos lados tienen el mismo ancho. Todas las caras aumentan de tamaño.";
+    } else if (custom) {
+      note = "Selecciona una cara aquí o en el plano para cambiar sus medidas.";
+    } else {
+      note = "Las caras, la ventana y las pestañas se adaptan al tamaño de esta plantilla.";
+    }
+    $("presetNote").textContent = note;
+
+    const face = sizeFace();
+    const axes = FACE_AXES[face];
+    $("sizeFaceSelect").value = face;
+    $("customShape").value = p.shape || "libre";
+    ["faceWidthMm", "faceHeightMm"].forEach(function (id, i) {
+      const input = $(id);
+      const limits = DIMENSION_LIMITS[axes[i]];
+      input.min = limits[0];
+      input.max = limits[1];
+      if (document.activeElement !== input) input.value = p[axes[i]];
+    });
+    const notes = {
+      front: "El ancho también cambia el atrás, la tapa y la base. El alto cambia frente, atrás y ambos lados.",
+      back: "El ancho también cambia el frente, la tapa y la base. El alto cambia frente, atrás y ambos lados.",
+      left: "El ancho también cambia el lado derecho y el fondo de la tapa y la base. El alto cambia frente, atrás y ambos lados.",
+      right: "El ancho también cambia el lado izquierdo y el fondo de la tapa y la base. El alto cambia frente, atrás y ambos lados.",
+      top: "La tapa mide lo mismo que la base. Su ancho corresponde al frente y su alto al fondo de los lados, sin contar la pestaña.",
+      bottom: "La base mide lo mismo que la tapa. Su ancho corresponde al frente y su alto al fondo de los lados, sin contar la pestaña.",
+    };
+    $("faceSizeNote").textContent =
+      SIZE_FACE_NAMES[face] + ": " + p[axes[0]] + " × " + p[axes[1]] + " mm. " +
+      (p.shape === "cuadrada"
+        ? "En la caja cuadrada, el ancho y el fondo cambian juntos."
+        : notes[face]);
   }
 
   function applyPreset(id) {
@@ -115,10 +202,14 @@
         dustBottom: preset.dustBottom,
         dustSide: preset.dustSide,
       };
+      if (preset.shape) state.params.shape = preset.shape;
     }
     $("presetSelect").value = state.preset;
     writeInputs();
     refresh();
+    if (id === "custom" && $("sizeFaceSelect")) {
+      selectFace(sizeFace());
+    }
   }
 
   function fit2d() {
@@ -202,7 +293,16 @@
   }
 
   function refresh() {
+    const before = layout;
     readInputs();
+    if (
+      before &&
+      (before.totalW !== layout.totalW || before.totalH !== layout.totalH) &&
+      $("view2d").parentElement.clientWidth
+    ) {
+      fit2d();
+    }
+    syncSizeControls();
     rebuildFaces();
     if (state.view === "partes") drawPartes();
     else if (state.view === "2d") draw2d();
@@ -394,8 +494,11 @@
     ctx.fillStyle = erpColors ? erpColors.canvas : "#d9d1c3";
     ctx.fillRect(0, 0, wrap.clientWidth, wrap.clientHeight);
     const sheet = currentSheet();
-    const page = sheet.orientation === "landscape" ? { w: 279.4, h: 215.9 } : { w: 215.9, h: 279.4 };
-    const rendered = window.CajasFunkoPdf.renderSheet(sheet, layout, state.imageEls);
+    const page = window.CajasFunkoPdf.sheetPage(sheet, layout, state.pageKey);
+    const rendered = window.CajasFunkoPdf.renderSheet(sheet, layout, state.imageEls, 4000000);
+    if ($("partesHint")) {
+      $("partesHint").textContent = "Hoja " + page.nombre + " a tamaño real · pulsa una cara para editarla";
+    }
     const pad = 36;
     const scale = Math.min((wrap.clientWidth - pad * 2) / page.w, (wrap.clientHeight - pad * 2) / page.h);
     const ox = (wrap.clientWidth - page.w * scale) / 2;
@@ -405,6 +508,25 @@
     const sx = ox + ((page.w - sheet.width) / 2) * scale;
     const sy = oy + ((page.h - sheet.height) / 2) * scale;
     ctx.drawImage(rendered, 0, 0, rendered.width, rendered.height, sx, sy, sheet.width * scale, sheet.height * scale);
+    if (state.params.width !== 100 || state.params.height !== 150 || state.params.depth !== 100) {
+      // Redibuja los contornos a la resolución de la pantalla para que las pestañas se vean completas.
+      ctx.save();
+      ctx.strokeStyle = "#222";
+      ctx.lineWidth = 1;
+      ctx.lineJoin = "round";
+      sheet.tabs.forEach(function (tab) {
+        ctx.beginPath();
+        tab.poly.forEach(function (pt, i) {
+          const x = sx + pt[0] * scale;
+          const y = sy + pt[1] * scale;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
     if (state.faceSelected) {
       const hit = sheet.faces.find(function (face) {
         return face.key === state.adjustTarget || (state.adjustTarget === "top" && face.key === "top");
@@ -470,6 +592,7 @@
     writeAdjustInputs();
     if ($("faceEditNote")) $("faceEditNote").textContent = "Editando: " + (FACE_LABELS[face] || face) + ". Arrastra la foto, la rueda hace zoom y el doble clic centra.";
     if ($("planHint")) $("planHint").textContent = "Cara seleccionada: arrastra la foto · rueda zoom · doble clic centra";
+    syncSizeControls();
     if (state.view === "partes") drawPartes();
     else if (state.view === "2d") draw2d();
   }
@@ -908,7 +1031,7 @@
       const result = await window.CajasFunkoPdf.exportPdf({
         layout: layout,
         images: state.imageEls,
-        pageKey: "carta",
+        pageKey: state.pageKey || "carta",
         orientation: "auto",
       });
       setStatus(
@@ -916,7 +1039,9 @@
           result.filename +
           " · " +
           result.pages +
-          " hojas carta a tamaño real. Imprime al 100%."
+          " hojas (" +
+          result.page +
+          ") a tamaño real. Imprime al 100%."
       );
       window.__lastPdfExport = result;
     } catch (err) {
@@ -934,12 +1059,79 @@
       fit2d();
       draw2d();
     });
-    ["widthMm", "heightMm", "depthMm", "windowW", "windowH", "flapMm", "glueMm"].forEach(function (id) {
+    function enterCustom() {
+      state.preset = "custom";
+      $("presetSelect").value = "custom";
+    }
+
+    function resizeAxis(axis, value) {
+      const changes = {};
+      changes[axis] = value;
+      state.params = Dieline.resizeParams(state.params, shapeChanges(changes, axis));
+      writeInputs(true);
+      refresh();
+    }
+
+    function bindDimension(id, getAxis) {
+      const input = $(id);
+      input.addEventListener("input", function () {
+        const axis = getAxis();
+        const value = Number(input.value);
+        const limits = DIMENSION_LIMITS[axis];
+        enterCustom();
+        if (input.value === "" || !Number.isFinite(value) || value < limits[0] || value > limits[1]) {
+          syncSizeControls();
+          return;
+        }
+        resizeAxis(axis, value);
+      });
+      input.addEventListener("change", function () {
+        const axis = getAxis();
+        const value = Number(input.value);
+        const limits = DIMENSION_LIMITS[axis];
+        if (input.value !== "" && Number.isFinite(value)) {
+          const clamped = Math.min(limits[1], Math.max(limits[0], value));
+          if (clamped !== state.params[axis]) {
+            enterCustom();
+            resizeAxis(axis, clamped);
+          }
+        }
+        writeInputs();
+        input.value = state.params[axis];
+        syncSizeControls();
+      });
+    }
+
+    bindDimension("widthMm", function () { return "width"; });
+    bindDimension("heightMm", function () { return "height"; });
+    bindDimension("depthMm", function () { return "depth"; });
+    bindDimension("faceWidthMm", function () { return FACE_AXES[sizeFace()][0]; });
+    bindDimension("faceHeightMm", function () { return FACE_AXES[sizeFace()][1]; });
+
+    ["windowW", "windowH", "flapMm", "glueMm"].forEach(function (id) {
       $(id).addEventListener("input", function () {
-        state.preset = "custom";
-        $("presetSelect").value = "custom";
+        enterCustom();
         refresh();
       });
+      $(id).addEventListener("change", function () {
+        writeInputs();
+        refresh();
+      });
+    });
+
+    $("sizeFaceSelect").addEventListener("change", function () {
+      selectFace($("sizeFaceSelect").value);
+    });
+    $("customShape").addEventListener("change", function () {
+      enterCustom();
+      const shape = $("customShape").value;
+      state.params = Object.assign({}, state.params, { shape: shape });
+      if (shape === "cuadrada") {
+        const value = Math.min(500, Math.max(30, state.params.width));
+        state.params = Dieline.resizeParams(state.params, { width: value, depth: value });
+      }
+      writeInputs();
+      refresh();
     });
     $("btnView2d").addEventListener("click", function () {
       setView("2d");
@@ -994,6 +1186,7 @@
     if ($("exportPdfBtnBar")) $("exportPdfBtnBar").addEventListener("click", exportPdf);
     $("pageSelect").addEventListener("change", function () {
       state.pageKey = $("pageSelect").value;
+      if (state.view === "partes") drawPartes();
       persist();
     });
     $("menuBtn").addEventListener("click", function () {
@@ -1426,6 +1619,7 @@
     if ($("baseColor")) $("baseColor").value = state.art.baseColor || "#163a6b";
     writeAdjustInputs();
     writeInputs();
+    syncSizeControls();
     bind();
     layout = Dieline.buildLayout(state.params);
     restoreArtImages()

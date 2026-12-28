@@ -24,7 +24,9 @@ py -m http.server 8090
 
 ## Qué puedes hacer
 
-- El tamaño estándar sale del PDF carta de la caja 100 × 150 × 100 mm. También hay plantillas de 6", 10" o un tamaño personalizado.
+- El tamaño estándar sale del PDF carta de la caja 100 × 150 × 100 mm. También hay plantillas alargada, cuadrada grande, de 6", 10" o un tamaño personalizado.
+- En la caja alargada, los lados izquierdo y derecho aumentan de ancho y las cuatro caras verticales aumentan de alto. En la caja cuadrada aumentan todas las caras.
+- En **Personalizado**, selecciona una cara en el panel o en el plano y cambia su ancho o su alto. Las caras que se unen con ella se ajustan para que la caja cierre.
 - Cambiar ancho, alto, fondo, ventana, pestaña y pestaña de pegado, todo en milímetros.
 - Ver el plano desplegado con líneas de corte, doblez y ventana.
 - Ver la caja armada en 3D.
@@ -33,7 +35,7 @@ py -m http.server 8090
 - Subir el logo de la caja, como Funko Pop o Rookie Pop, y el logo de la marca por separado. El logo de la caja va en la tapa, el lado izquierdo, el lado derecho, el encabezado del frente y el atrás. El logo de la marca va en la tapa, el encabezado del frente y el atrás.
 - Escribir el nombre y el número. Aparecen en frente, lados, tapa y atrás. El texto de atrás va en la base y en el atrás.
 - Subir un STL y verlo dentro o al lado de la caja.
-- Exportar PDF en Carta (predeterminado), A4 o A3.
+- Exportar PDF en Carta (predeterminado), A4 o A3. Si una caja más grande no cabe, el PDF usa una hoja mayor y conserva las medidas reales.
 
 Al imprimir, usa **100%** o **tamaño real**. No uses “ajustar a la página”. En el PDF hay una barra de 50 mm para comprobar la escala.
 

@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Cajas Funko — diseño de caja</title>
-  <link rel="stylesheet" href="css/app.css?v=ui1" />
-  <link rel="stylesheet" href="css/erp.css?v=erp3" />
+  <link rel="stylesheet" href="css/app.css?v=erp4" />
+  <link rel="stylesheet" href="css/erp.css?v=erp4" />
   <script src="js/erp-theme.js?v=erp3"></script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23e08a2c'/><rect x='8' y='6' width='16' height='20' rx='2' fill='%23f6efe4'/></svg>" />
 </head>
@@ -35,11 +35,46 @@
           <div class="field">
             <label for="presetSelect">Plantilla</label>
             <select id="presetSelect">
-              <option value="estandar">Estándar PDF (100 × 150 × 100)</option>
-              <option value="six">Funko 6"</option>
-              <option value="ten">Funko 10"</option>
+              <option value="estandar">Estándar (100 × 150 × 100)</option>
+              <option value="alargada">Alargada (100 × 200 × 150)</option>
+              <option value="cuadrada">Cuadrada (150 × 225 × 150)</option>
+              <option value="six">Funko 6" (165 × 230 × 140)</option>
+              <option value="ten">Funko 10" (212 × 330 × 212)</option>
               <option value="custom">Personalizado</option>
             </select>
+            <p class="note" id="presetNote"></p>
+          </div>
+          <div id="customFaceSize" class="custom-face-size" hidden>
+            <div class="field">
+              <label for="customShape">Forma de la caja</label>
+              <select id="customShape">
+                <option value="libre">Medidas independientes</option>
+                <option value="alargada">Alargada</option>
+                <option value="cuadrada">Cuadrada</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sizeFaceSelect">Cara para cambiar el tamaño</label>
+              <select id="sizeFaceSelect">
+                <option value="front">Frente</option>
+                <option value="left">Lado izquierdo</option>
+                <option value="right">Lado derecho</option>
+                <option value="back">Atrás</option>
+                <option value="top">Tapa</option>
+                <option value="bottom">Base</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="faceWidthMm">Ancho de la cara (mm)</label>
+                <input id="faceWidthMm" type="number" min="20" max="600" step="0.5" />
+              </div>
+              <div class="field">
+                <label for="faceHeightMm">Alto de la cara (mm)</label>
+                <input id="faceHeightMm" type="number" min="20" max="800" step="0.5" />
+              </div>
+            </div>
+            <p class="note" id="faceSizeNote" aria-live="polite"></p>
           </div>
           <div class="grid-2">
             <div class="field">
@@ -70,7 +105,7 @@
           <div class="grid-2">
             <div class="field">
               <label for="flapMm">Pestaña (mm)</label>
-              <input id="flapMm" type="number" min="8" max="120" step="0.5" />
+              <input id="flapMm" type="number" min="8" max="540" step="0.5" />
             </div>
             <div class="field">
               <label for="glueMm">Pestaña de pegado (mm)</label>
@@ -199,7 +234,7 @@
             </select>
           </div>
           <button class="btn btn-accent" id="exportPdfBtnPanel" type="button">Descargar PDF</button>
-          <p class="note">El PDF sale en 3 hojas carta, a milímetros reales. En la impresora elige 100% o tamaño real.</p>
+          <p class="note">El PDF sale en 3 hojas, a milímetros reales. Si una pieza no cabe, se usa una hoja más grande sin reducir la caja. La caja estándar se exporta en carta. En la impresora elige 100% o tamaño real.</p>
           <h2>Proyecto</h2>
           <div class="img-actions">
             <button class="btn" id="saveProjectBtn" type="button">Guardar proyecto</button>
@@ -301,7 +336,7 @@
             <button class="btn" id="sheetBtn2" type="button">Hoja 2</button>
             <button class="btn" id="sheetBtn3" type="button">Hoja 3</button>
           </div>
-          <div class="hint">Hoja carta a tamaño real · pulsa una cara para editarla</div>
+          <div class="hint" id="partesHint">Hoja carta a tamaño real · pulsa una cara para editarla</div>
         </div>
         <div class="view" id="view3dWrap" hidden>
           <canvas id="view3d"></canvas>
@@ -321,11 +356,11 @@
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/qrcode.js"></script>
   <script src="js/image-import.js?v=ui1"></script>
-  <script src="js/dieline.js?v=erp2"></script>
-  <script src="js/artwork.js?v=ui1"></script>
+  <script src="js/dieline.js?v=erp4"></script>
+  <script src="js/artwork.js?v=erp4"></script>
   <script src="js/stl.js?v=ui1"></script>
   <script src="js/preview3d.js?v=erp2"></script>
-  <script src="js/pdf-export.js?v=ui1"></script>
-  <script src="js/app.js?v=erp3"></script>
+  <script src="js/pdf-export.js?v=erp4"></script>
+  <script src="js/app.js?v=erp4"></script>
 </body>
 </html>
