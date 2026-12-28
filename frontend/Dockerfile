@@ -9,6 +9,7 @@ COPY frontend/package*.json ./
 RUN npm install
 COPY frontend/ ./
 COPY Paginaweb /app/Paginaweb
+COPY cajas-funko /app/cajas-funko
 ENV VITE_API_URL=
 RUN npm run build
 

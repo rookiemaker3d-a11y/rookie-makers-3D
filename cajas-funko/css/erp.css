@@ -127,3 +127,98 @@ html.erp-theme .stage {
 html.erp-theme .statusbar strong {
   color: var(--ink);
 }
+
+html.erp-theme,
+html.erp-theme body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+html.erp-theme .app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+html.erp-theme .topbar[hidden] { display: none; }
+html.erp-theme .workspace {
+  flex: 1;
+  position: relative;
+  grid-template-columns: clamp(280px, 26%, 380px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+html.erp-theme .panel {
+  min-width: 0;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+html.erp-theme .stage {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+html.erp-theme .plan-bar {
+  position: relative;
+  inset: auto;
+  flex: none;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  padding: 8px 10px;
+}
+html.erp-theme .view {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+html.erp-theme .view[hidden] { display: none; }
+html.erp-theme .statusbar {
+  flex: none;
+  padding: 5px 12px;
+}
+html.erp-theme .erp-open-editor {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+html.erp-theme .plan-bar .btn { white-space: nowrap; }
+html.erp-theme .hint {
+  max-width: calc(100% - 24px);
+  border-radius: 10px;
+}
+
+@media (max-width: 860px) {
+  html.erp-theme .workspace { grid-template-columns: minmax(0, 1fr); }
+  html.erp-theme .panel {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(340px, 90%);
+    z-index: 5;
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.3);
+  }
+  html.erp-theme .plan-bar {
+    gap: 4px;
+    padding: 6px;
+  }
+  html.erp-theme .plan-bar .btn {
+    padding: 5px 8px;
+    font-size: 0.74rem;
+  }
+  html.erp-theme .statusbar {
+    gap: 2px 10px;
+    font-size: 0.72rem;
+    padding: 4px 8px;
+  }
+}
+
+html.erp-theme .erp-close-panel { display: none; }
+@media (max-width: 860px) { html.erp-theme .erp-close-panel { display: inline-flex; margin-bottom: 10px; } }

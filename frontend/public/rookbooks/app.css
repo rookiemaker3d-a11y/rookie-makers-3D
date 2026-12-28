@@ -83,3 +83,135 @@ body.printing .print-root{display:block!important}
   table.data{min-width:0;font-size:10px}
   table.data th,table.data td{border-bottom:1px solid #ddd;color:#000}
 }
+
+/* RookBooks integrado en el ERP */
+html.erp-integrated {
+  --rx-bg:#020515;
+  --rx-card:#0f172a;
+  --rx-field:#0b1428;
+  --rx-border:rgba(148,163,184,.18);
+  --rx-text:#f8fafc;
+  --rx-muted:#94a3b8;
+  --rx-accent:#3b82f6;
+  --rx-accent2:#60a5fa;
+}
+html.erp-integrated[data-theme="light"] {
+  --rx-bg:#f1f5f9;
+  --rx-card:#ffffff;
+  --rx-field:#f8fafc;
+  --rx-border:rgba(15,23,42,.18);
+  --rx-text:#0f172a;
+  --rx-muted:#475569;
+  --rx-accent:#2563eb;
+  --rx-accent2:#3b82f6;
+}
+@media screen {
+  html.erp-integrated, html.erp-integrated body {
+    width:100%;
+    height:100%;
+    min-height:0;
+    margin:0;
+    overflow:hidden;
+  }
+  html.erp-integrated body { display:flex; flex-direction:column; }
+  html.erp-integrated .app-shell {
+    display:flex;
+    flex-direction:column;
+    flex:1;
+    width:100%;
+    min-width:0;
+    min-height:0;
+    padding:0;
+  }
+  html.erp-integrated body.printing .app-shell { display:none; }
+  html.erp-integrated .nav-dock {
+    position:relative;
+    inset:auto;
+    flex:none;
+    background:var(--rx-card);
+    border-top:0;
+    border-bottom:1px solid var(--rx-border);
+  }
+  html.erp-integrated .nav-inner {
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+    padding:8px 12px;
+  }
+  html.erp-integrated .nav-btn {
+    flex:1 1 auto;
+    padding:8px 12px;
+    font-size:13px;
+    white-space:nowrap;
+  }
+  html.erp-integrated .app-shell > main {
+    flex:1;
+    min-height:0;
+    min-width:0;
+    overflow-y:auto;
+    overflow-x:hidden;
+    overscroll-behavior:contain;
+  }
+  html.erp-integrated .section,
+  html.erp-integrated body.tab-pnl .section {
+    width:100%;
+    padding:16px;
+  }
+  html.erp-integrated .table-wrap,
+  html.erp-integrated .pnl-wrap {
+    overflow-x:auto;
+    overflow-y:hidden;
+  }
+}
+html.erp-integrated .nav-btn.active { background:rgba(59,130,246,.2); color:var(--rx-accent2); }
+html.erp-integrated[data-theme="light"] .nav-btn.active { color:#1d4ed8; }
+html.erp-integrated .btn-primary { background:#2563eb; color:#fff; border-color:#2563eb; }
+html.erp-integrated .btn-primary:hover { background:#1d4ed8; }
+html.erp-integrated .card { border-radius:12px; }
+html.erp-integrated .kpi { border-radius:12px; padding:14px; }
+html.erp-integrated .kpi .v { font-size:1.2rem; overflow-wrap:anywhere; }
+html.erp-integrated .kpi .l { font-size:11px; }
+html.erp-integrated table.data { font-size:13px; }
+html.erp-integrated table.pnl { font-size:12px; }
+html.erp-integrated td.pnl-edit:hover,
+html.erp-integrated td.pnl-edit:focus { background:rgba(59,130,246,.12); }
+html.erp-integrated .toast { bottom:20px; }
+html.erp-integrated :focus-visible { outline:2px solid var(--rx-accent); outline-offset:1px; }
+
+@media screen and (min-width:1100px) {
+  html.erp-integrated .grid-kpi { grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+  html.erp-integrated .form-grid { gap:12px; }
+}
+@media screen and (min-width:1400px) {
+  html.erp-integrated table.pnl { width:100%; }
+}
+@media screen and (max-width:720px) {
+  html.erp-integrated .nav-inner {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    padding:6px;
+  }
+  html.erp-integrated .nav-btn { padding:7px 3px; font-size:12px; }
+  html.erp-integrated .section,
+  html.erp-integrated body.tab-pnl .section { padding:10px; }
+  html.erp-integrated .kpi { padding:10px; }
+  html.erp-integrated .kpi .v { font-size:1rem; }
+  html.erp-integrated .year-bar { gap:6px; }
+  html.erp-integrated .year-bar select { min-width:0; max-width:100%; }
+}
+
+@media screen and (min-width:1100px) {
+  html.erp-integrated #view-dashboard:not(.hidden) {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    column-gap:12px;
+    align-items:start;
+  }
+  html.erp-integrated #view-dashboard > * { grid-column:1/-1; min-width:0; }
+  html.erp-integrated #view-dashboard > .grid-kpi { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  html.erp-integrated #view-dashboard > .card { grid-column:auto; margin-top:0 !important; }
+  html.erp-integrated #view-dashboard > .grid-kpi { margin-bottom:12px; }
+}
+@media screen and (min-width:1500px) {
+  html.erp-integrated #view-dashboard > .grid-kpi { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}

@@ -15,7 +15,11 @@
     const el = $('toast'); el.textContent = msg; el.classList.toggle('err', !!err); el.classList.remove('hidden');
     clearTimeout(showToast._t); showToast._t = setTimeout(() => el.classList.add('hidden'), 2800);
   }
-  function loadTheme() { document.documentElement.setAttribute('data-theme', localStorage.getItem(THEME_KEY) || 'dark'); }
+  function loadTheme() {
+    const integrated = document.documentElement.classList.contains('erp-integrated');
+    const theme = integrated ? localStorage.getItem('rokie-theme') : localStorage.getItem(THEME_KEY);
+    document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+  }
   function toggleTheme() {
     const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', cur); localStorage.setItem(THEME_KEY, cur);
@@ -223,8 +227,8 @@
   function refresh() {
     const cfg = state.config || {};
     ensureWorkingPeriod();
-    $('hdr-name').textContent = cfg.businessName || 'RookBooks';
-    $('hdr-sub').textContent = workingMonthLabel() + ' · Año P&L ' + (cfg.year || '') + ' · sin IVA';
+    if ($('hdr-name')) $('hdr-name').textContent = cfg.businessName || 'RookBooks';
+    if ($('hdr-sub')) $('hdr-sub').textContent = workingMonthLabel() + ' · Año P&L ' + (cfg.year || '') + ' · sin IVA';
     if (tab === 'dashboard') renderDashboard();
     if (tab === 'pnl') renderPnL();
     if (tab === 'sales') renderSales();

@@ -284,3 +284,110 @@ select option {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* Módulos integrados: ocupan todo el espacio debajo de la barra del ERP. */
+.erp-integrated-layout {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.erp-integrated-layout > header { flex: none; }
+.erp-integrated-content {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 12px;
+}
+.erp-integrated-row {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.erp-integrated-row.sidebar-closed { gap: 0; }
+.erp-integrated-row > aside {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  border-radius: 1rem;
+}
+.erp-integrated-row.sidebar-closed > aside { overflow: hidden; }
+.erp-integrated-row > main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.erp-integrated-module {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--theme-border);
+  border-radius: 12px;
+  background: var(--theme-bg-page);
+}
+.erp-integrated-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--theme-bg-page);
+}
+.erp-integrated-row nav a[aria-current="page"],
+.erp-integrated-row > aside a[aria-current="page"] {
+  background: rgba(59, 130, 246, 0.18) !important;
+  border-color: rgba(59, 130, 246, 0.45) !important;
+}
+.erp-integrated-row > aside a > span.bg-cyan-500 { background: #3b82f6; }
+
+@media (max-width: 760px) {
+  .erp-integrated-layout > header > div {
+    padding: 8px 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .erp-integrated-layout > header > div > div:last-child {
+    gap: 4px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .erp-integrated-layout > header img { max-width: 100px; }
+  .erp-integrated-content { padding: 6px; }
+  .erp-integrated-row { gap: 0; }
+  .erp-integrated-row > aside {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    width: min(288px, 85vw);
+    background: var(--theme-bg-page);
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.3);
+  }
+  .erp-integrated-row.sidebar-closed > aside { display: none; }
+  .erp-integrated-module { border-radius: 8px; }
+}
+
+@media (max-width: 760px) {
+  .erp-integrated-layout > header > div { flex-wrap: nowrap; }
+  .erp-integrated-layout > header > div > div:first-child img { height: 28px; max-width: 48px; object-fit: contain; }
+  .erp-integrated-layout > header > div > div:last-child {
+    flex: 1;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .erp-integrated-layout > header > div > div:last-child > span { display: none; }
+  .erp-integrated-layout > header > div > div:last-child > a,
+  .erp-integrated-layout > header > div > div:last-child > button[aria-label="Cerrar sesión"] {
+    padding: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}

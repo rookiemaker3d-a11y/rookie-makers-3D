@@ -127,7 +127,10 @@
     const pad = 28;
     const zx = (wrap.clientWidth - pad * 2) / layout.totalW;
     const zy = (wrap.clientHeight - pad * 2) / layout.totalH;
-    state.zoom = Math.max(0.4, Math.min(zx, zy));
+    var fitted = Math.min(zx, zy);
+    state.zoom = document.documentElement.classList.contains("erp-theme")
+      ? Math.max(0.01, fitted)
+      : Math.max(0.4, fitted);
     fitZoom = state.zoom;
     state.panX = (wrap.clientWidth - layout.totalW * state.zoom) / 2;
     state.panY = (wrap.clientHeight - layout.totalH * state.zoom) / 2;
@@ -996,11 +999,44 @@
     $("menuBtn").addEventListener("click", function () {
       document.body.classList.toggle("panel-open");
     });
-    window.addEventListener("resize", function () {
+    var erpResize = document.documentElement.classList.contains("erp-theme");
+    var lastViewSize = null;
+    function rememberViewSize() {
+      var wrap = $("view2dWrap");
+      if (wrap.clientWidth && wrap.clientHeight) {
+        lastViewSize = { w: wrap.clientWidth, h: wrap.clientHeight };
+      }
+    }
+    function onEditorResize() {
+      if (erpResize) {
+        var wrap = $("view2dWrap");
+        var w = wrap.clientWidth;
+        var h = wrap.clientHeight;
+        if (w && h) {
+          if (lastViewSize && (lastViewSize.w !== w || lastViewSize.h !== h)) {
+            var wasFitted = Math.abs(state.zoom - fitZoom) < 0.0001;
+            if (wasFitted) {
+              fit2d();
+            } else {
+              state.panX += (w - lastViewSize.w) / 2;
+              state.panY += (h - lastViewSize.h) / 2;
+            }
+          }
+          rememberViewSize();
+        }
+      }
       if (state.view === "2d") draw2d();
       if (state.view === "partes") drawPartes();
       if (preview3d) preview3d.resize();
-    });
+    }
+    window.addEventListener("resize", onEditorResize);
+    if (erpResize && window.ResizeObserver) {
+      rememberViewSize();
+      var observer = new ResizeObserver(onEditorResize);
+      ["view2dWrap", "viewPartesWrap", "view3dWrap"].forEach(function (id) {
+        observer.observe($(id));
+      });
+    }
     bindPanZoom();
     bindArt();
     bindUi();

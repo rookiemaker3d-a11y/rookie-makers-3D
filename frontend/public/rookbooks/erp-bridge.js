@@ -111,6 +111,20 @@
     } catch (_) {}
   }
 
+  if (document.documentElement.classList.contains('erp-integrated')) {
+    const setTheme = (theme) => {
+      document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+    };
+    setTheme(rawGet('rokie-theme'));
+    window.addEventListener('message', (event) => {
+      if (event.origin !== location.origin || event.source !== window.parent) return;
+      if (event.data && event.data.type === 'rookie-erp-theme') setTheme(event.data.theme);
+    });
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'rokie-theme') setTheme(event.newValue);
+    });
+  }
+
   window.RookBooksErp = {
     start: async function () {
       if (!token) {
@@ -140,14 +154,16 @@
       await load('engine.js?v=8');
       await load('archives.js?v=2');
       wrapArchives();
-      await load('app.js?v=16');
+      await load('app.js?v=17');
       setTimeout(applyProfile, 300);
       setInterval(applyProfile, 1500);
       setInterval(pullRemote, 2500);
-      const note = document.createElement('div');
-      note.textContent = role === 'administrador' ? 'Administrador' : role === 'vendedor_ventas' ? 'Vendedor de ventas' : 'Diseñador';
-      note.style.cssText = 'position:fixed;top:8px;right:72px;font:12px sans-serif;opacity:.7;z-index:20';
-      document.body.appendChild(note);
+      if (!document.documentElement.classList.contains('erp-integrated')) {
+        const note = document.createElement('div');
+        note.textContent = role === 'administrador' ? 'Administrador' : role === 'vendedor_ventas' ? 'Vendedor de ventas' : 'Diseñador';
+        note.style.cssText = 'position:fixed;top:8px;right:72px;font:12px sans-serif;opacity:.7;z-index:20';
+        document.body.appendChild(note);
+      }
     },
   };
 })();

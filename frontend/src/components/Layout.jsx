@@ -81,6 +81,23 @@ export default function Layout() {
   const location = useLocation()
   const [logoError, setLogoError] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 760px)').matches)
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const integrated = ['/rookbooks', '/cajas-funko'].includes(location.pathname.replace(/\/+$/, ''))
+  const mobileMenu = integrated && mobile
+  const menuOpen = mobileMenu ? mobileSidebarOpen : sidebarOpen
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 760px)')
+    const update = () => setMobile(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
+    setMobileSidebarOpen(false)
+  }, [location.pathname])
 
   const navItems = useMemo(() => {
     const base = user?.role === 'vendedor_ventas'
@@ -114,7 +131,7 @@ export default function Layout() {
 
   return (
     <div
-      className="min-h-screen bg-gradient-to-b transition-colors duration-300"
+      className={`${integrated ? 'erp-integrated-layout' : 'min-h-screen'} bg-gradient-to-b transition-colors duration-300`}
       style={{
         backgroundImage: 'linear-gradient(to bottom, var(--theme-bg-page), var(--theme-bg-page-via), var(--theme-bg-page))',
       }}
@@ -123,17 +140,17 @@ export default function Layout() {
         className="sticky top-0 z-50 border-b backdrop-blur-xl transition-colors duration-300"
         style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-bg-header)' }}
       >
-        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div className={`w-full ${integrated ? '' : 'max-w-[1600px]'} mx-auto px-4 sm:px-6 py-3 flex items-center justify-between`}>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setSidebarOpen((v) => !v)}
+              onClick={() => mobileMenu ? setMobileSidebarOpen((v) => !v) : setSidebarOpen((v) => !v)}
               className="flex items-center justify-center w-9 h-9 rounded-lg transition-colors hover:opacity-90"
               style={{ color: 'var(--theme-text-muted)', background: 'var(--theme-bg-card)' }}
-              aria-label={sidebarOpen ? 'Cerrar menú' : 'Abrir menú'}
-              title={sidebarOpen ? 'Cerrar menú' : 'Abrir menú'}
+              aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+              title={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
             >
-              {sidebarOpen ? <CloseIcon className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              {menuOpen ? <CloseIcon className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
             <Link to="/" className="flex items-center gap-2 theme-text" title="Rookie Makers 3D">
               {logoError ? (
@@ -186,9 +203,12 @@ export default function Layout() {
         </div>
       </header>
 
-      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-6">
-        <div className="flex gap-4">
-          <aside className={`shrink-0 transition-all duration-200 ${sidebarOpen ? 'w-72' : 'w-0'} overflow-hidden`}>
+      <div className={integrated ? 'erp-integrated-content' : 'w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-6'}>
+        <div className={integrated ? `erp-integrated-row ${menuOpen ? '' : 'sidebar-closed'}` : 'flex gap-4'}>
+          <aside
+            className={`shrink-0 transition-all duration-200 ${menuOpen ? 'w-72' : 'w-0'} overflow-hidden`}
+            onClick={mobileMenu ? (e) => { if (e.target.closest('a')) setMobileSidebarOpen(false) } : undefined}
+          >
             <div className="rounded-2xl border backdrop-blur-sm p-2" style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-bg-nav)' }}>
               <ul className="space-y-1">
                 {navItems.map((item) => {
@@ -211,7 +231,7 @@ export default function Layout() {
                   return (
                     <li key={to} className="relative">
                       {isActive && (
-                        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-r bg-cyan-500" />
+                        <span className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-r ${integrated ? 'bg-blue-500' : 'bg-cyan-500'}`} />
                       )}
                       <Link to={to} className={baseClass} style={style}>
                         <Icon className="w-4 h-4 shrink-0 group-hover:scale-110 transition-transform" />
