@@ -34,6 +34,7 @@ CUERPO_MAX = _entero("CAJAS_PDF_CUERPO_MB", 45) * 1024 * 1024
 IMAGEN_MAX = 25 * 1024 * 1024
 LADO_MAX = 8000
 PIXELES_MAX = 40_000_000
+PIXELES_TOTAL = 100_000_000  # Todas abiertas a la vez: unos 400 MB de memoria.
 SEGUNDOS_MAX = _entero("CAJAS_PDF_SEGUNDOS", 90)
 SIMULTANEOS = _entero("CAJAS_PDF_SIMULTANEOS", 2)
 ESPERA_MAX = 30
@@ -138,9 +139,9 @@ def _completa(datos: bytes) -> bool:
 
 
 def _imagen(valor):
-    """Devuelve (base64, huella) o ("", "")."""
+    """Devuelve (base64, huella, píxeles) o ("", "", 0)."""
     if valor is None or valor == "":
-        return "", ""
+        return "", "", 0
     inicio = _DATA_URL.match(valor) if isinstance(valor, str) else None
     if not inicio:
         raise ErrorPdf("Una de las imágenes no se puede usar. Súbela de nuevo como PNG, JPG o WebP.", codigo="IMAGEN")
@@ -159,7 +160,7 @@ def _imagen(valor):
         raise ErrorPdf(f"Una de las imágenes es demasiado grande ({ancho} × {alto} píxeles).", 413, "IMAGEN")
     if not _completa(datos):
         raise ErrorPdf("Una de las imágenes está dañada. Vuelve a subirla.", codigo="IMAGEN")
-    return crudo, hashlib.sha256(datos).hexdigest()
+    return crudo, hashlib.sha256(datos).hexdigest(), ancho * alto
 
 
 def _objeto(valor, que: str) -> dict:
@@ -204,13 +205,18 @@ def revisar(diseno) -> tuple[dict, str]:
     recibidas = _objeto(diseno.get("images"), "imágenes")
     caras = _objeto(recibidas.get("faceImages"), "imágenes")
     images, huellas = {"faceImages": {}}, {}
+    total = 0
     for clave in IMAGENES:
-        images[clave], huellas[clave] = _imagen(recibidas.get(clave))
+        images[clave], huellas[clave], pixeles = _imagen(recibidas.get(clave))
+        total += pixeles
     for clave in CARAS_CON_IMAGEN:
-        datos, huella = _imagen(caras.get(clave))
+        datos, huella, pixeles = _imagen(caras.get(clave))
+        total += pixeles
         if datos:
             images["faceImages"][clave] = datos
             huellas["cara:" + clave] = huella
+    if total > PIXELES_TOTAL:
+        raise ErrorPdf("Las imágenes del diseño son demasiado grandes en conjunto. Usa fotos más pequeñas.", 413, "IMAGEN")
 
     hoja = diseno.get("pageKey")
     identidad = json.dumps(

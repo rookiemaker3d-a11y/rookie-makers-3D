@@ -33,7 +33,7 @@ En producción corre en Docker (servicio `cajas` de `docker-compose.yml`), sin p
 - Lo arma el servidor con `cajas-generador/`, que usa el mismo dibujo y las mismas medidas que el editor del personal (`cajas-funko/js`). El navegador del cliente ya no trae ningún generador de PDF.
 - El servidor revisa el diseño, arma el PDF y cuenta el uso en la misma operación. Reconoce el diseño por su contenido, no por un dato que mande el navegador. Si el PDF falla, no se gasta nada.
 - Lo que el cliente ve es una vista previa en baja resolución y con marca de agua. El archivo de proyecto que puede guardar solo trae sus propias imágenes y ajustes.
-- Límites: 45 MB por diseño, 25 MB y 8000 píxeles por lado en cada imagen, un PDF a la vez por cliente y dos en total. Se cambian con `CAJAS_PDF_CUERPO_MB`, `CAJAS_PDF_SEGUNDOS` y `CAJAS_PDF_SIMULTANEOS`.
+- Límites: 45 MB por diseño, 25 MB y 8000 píxeles por lado en cada imagen, 100 millones de píxeles entre todas, un PDF a la vez por cliente y uno en total en el servidor (dos en esta PC). Se cambian con `CAJAS_PDF_CUERPO_MB`, `CAJAS_PDF_SEGUNDOS` y `CAJAS_PDF_SIMULTANEOS`.
 
 **Límite conocido:** el código de la vista previa corre en el navegador. Alguien con conocimientos técnicos podría modificarlo para dibujar sus propias imágenes sin marca y en más resolución. La app no ofrece ese camino, pero ningún editor que dibuje en el navegador puede impedirlo del todo.
 

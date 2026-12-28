@@ -79,7 +79,8 @@ services:
       CAJAS_VENTA_TOTP_KEY: ${CAJAS_VENTA_TOTP_KEY:-}
       # Cloudflare corta a los 100 segundos: 30 de espera + 60 de armado.
       CAJAS_PDF_SEGUNDOS: ${CAJAS_PDF_SEGUNDOS:-60}
-      CAJAS_PDF_SIMULTANEOS: ${CAJAS_PDF_SIMULTANEOS:-2}
+      # Cada PDF puede usar cerca de 1 GB. Sube a 2 solo si también subes mem_limit.
+      CAJAS_PDF_SIMULTANEOS: ${CAJAS_PDF_SIMULTANEOS:-1}
     volumes:
       - cajas_data:/datos-cajas
     expose:

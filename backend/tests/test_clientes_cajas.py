@@ -943,3 +943,15 @@ def test_editor_de_clientes_sin_pdf():
             texto = archivo.read_text(encoding="utf-8")
             assert "jspdf" not in texto.lower() and "CajasFunkoPdf" not in texto, archivo.name
     assert "marcar(faces[key])" in leer("cajas-venta/js/artwork.js")
+
+
+def test_pixeles_en_conjunto(entorno, monkeypatch):
+    e = entorno
+    pdf = e.venta.pdf_final
+    diseno = contenido()
+    diseno["images"] = {"character": png(20, 20), "bgLeft": png(20, 20), "faceImages": {"front": png(20, 20)}}
+    monkeypatch.setattr(pdf, "PIXELES_TOTAL", 1200)
+    pdf.revisar(diseno)
+    monkeypatch.setattr(pdf, "PIXELES_TOTAL", 1199)
+    with pytest.raises(pdf.ErrorPdf, match="en conjunto"):
+        pdf.revisar(diseno)
