@@ -21,8 +21,6 @@ async function cajasApi(path, body) {
 export default function LoginCajas() {
   const { user } = useAuth()
   const { theme, toggleTheme } = useTheme()
-  const [modo, setModo] = useState('entrar')
-  const [nombre, setNombre] = useState('')
   const [correo, setCorreo] = useState('')
   const [clave, setClave] = useState('')
   const [error, setError] = useState('')
@@ -33,9 +31,7 @@ export default function LoginCajas() {
     setError('')
     setLoading(true)
     try {
-      const data = modo === 'crear'
-        ? await cajasApi('/perfil/crear', { nombre, correo, clave })
-        : await cajasApi('/perfil/entrar', { correo, clave })
+      const data = await cajasApi('/perfil/entrar', { correo, clave })
       localStorage.setItem(TOKEN_KEY, data.token)
       window.location.replace('/cajas-venta/')
     } catch (err) {
@@ -78,48 +74,9 @@ export default function LoginCajas() {
             Hay una sesión del ERP abierta. Esa sesión no sirve como cliente de cajas. Entra con un perfil de cliente.
           </div>
         )}
-        <div className="flex gap-2 mb-4">
-          <button
-            type="button"
-            onClick={() => { setModo('entrar'); setError('') }}
-            className="flex-1 py-2 rounded-xl border text-sm"
-            style={{
-              borderColor: 'var(--theme-border)',
-              background: modo === 'entrar' ? 'var(--theme-btn-secondary-bg)' : 'var(--theme-bg-header)',
-              color: 'var(--theme-text)',
-            }}
-          >
-            Entrar
-          </button>
-          <button
-            type="button"
-            onClick={() => { setModo('crear'); setError('') }}
-            className="flex-1 py-2 rounded-xl border text-sm"
-            style={{
-              borderColor: 'var(--theme-border)',
-              background: modo === 'crear' ? 'var(--theme-btn-secondary-bg)' : 'var(--theme-bg-header)',
-              color: 'var(--theme-text)',
-            }}
-          >
-            Crear perfil
-          </button>
-        </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
             <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-sm p-3">{error}</div>
-          )}
-          {modo === 'crear' && (
-            <div>
-              <label className="block text-sm font-medium mb-1" style={{ color: 'var(--theme-text-muted)' }}>Nombre</label>
-              <input
-                type="text"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border"
-                style={{ background: 'var(--theme-input-bg)', borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }}
-                required
-              />
-            </div>
           )}
           <div>
             <label className="block text-sm font-medium mb-1" style={{ color: 'var(--theme-text-muted)' }}>Correo</label>
@@ -155,7 +112,7 @@ export default function LoginCajas() {
             }}
           >
             <Box className="w-4 h-4" />
-            {loading ? 'Entrando...' : modo === 'crear' ? 'Crear perfil y entrar' : 'Entrar a cajas'}
+            {loading ? 'Entrando...' : 'Entrar a cajas'}
           </button>
         </form>
         <p className="text-center mt-6" style={{ color: 'var(--theme-text-muted)' }}>

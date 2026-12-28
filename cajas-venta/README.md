@@ -20,7 +20,7 @@ Luego abre [http://127.0.0.1:8091/](http://127.0.0.1:8091/). El servidor solo es
 
 ## Qué hace
 
-- Cada persona crea su propio perfil.
+- Solo el dueño puede crear cuentas de clientes, desde la sección **Clientes** de `/dueno.html`. Los clientes entran con la cuenta que recibieron; el registro público está desactivado.
 - Cada diseño de caja cuesta **15**. El dueño puede publicar ofertas que cambian ese precio.
 - El pago es solo por transferencia. No hay cobrador, tarjeta ni pasarela.
 - Los datos de transferencia están vacíos en `config-transferencia.json`. El dueño los llena en `/dueno.html`. Mientras estén vacíos, la app dice que los datos de transferencia están pendientes. No se inventa cuenta, CLABE ni teléfono.

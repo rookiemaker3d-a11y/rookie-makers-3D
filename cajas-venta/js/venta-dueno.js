@@ -27,6 +27,13 @@
 
   async function pintarPanel() {
     const data = await api("/api/dueno/panel");
+    const clientes = document.getElementById("listaClientes");
+    clientes.innerHTML = "";
+    (data.perfiles || []).forEach(function (p) {
+      const li = document.createElement("li");
+      li.textContent = p.nombre + " · " + p.correo;
+      clientes.appendChild(li);
+    });
     ["banco", "titular", "cuenta", "clabe", "telefono", "instrucciones"].forEach(function (k) {
       document.getElementById(k).value = data.transferencia[k] || "";
     });
@@ -150,6 +157,32 @@
     document.getElementById("transferenciaOk").hidden = false;
     document.getElementById("transferenciaOk").textContent = "Datos guardados.";
     await pintarPanel();
+  });
+
+  document.getElementById("formCliente").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    setMsg("clienteError", "");
+    setMsg("clienteOk", "");
+    const form = ev.target;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      await api("/api/dueno/perfiles", {
+        method: "POST",
+        body: JSON.stringify({
+          nombre: document.getElementById("clienteNombre").value,
+          correo: document.getElementById("clienteCorreo").value,
+          clave: document.getElementById("clienteClave").value,
+        }),
+      });
+      form.reset();
+      setMsg("clienteOk", "Cuenta de cliente creada.");
+      await pintarPanel();
+    } catch (err) {
+      setMsg("clienteError", err.message, true);
+    } finally {
+      button.disabled = false;
+    }
   });
 
   document.getElementById("formOferta").addEventListener("submit", async function (ev) {

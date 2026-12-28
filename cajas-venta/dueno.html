@@ -39,6 +39,20 @@
 
     <section id="panelDueno" hidden>
       <section class="tarjeta">
+        <h2>Clientes</h2>
+        <p>Solo el dueño puede crear cuentas para los clientes.</p>
+        <form id="formCliente">
+          <div class="campo"><label for="clienteNombre">Nombre</label><input id="clienteNombre" type="text" maxlength="60" required /></div>
+          <div class="campo"><label for="clienteCorreo">Correo</label><input id="clienteCorreo" type="email" maxlength="80" autocomplete="off" required /></div>
+          <div class="campo"><label for="clienteClave">Clave</label><input id="clienteClave" type="password" minlength="6" maxlength="80" autocomplete="new-password" required /></div>
+          <button class="btn btn-accent" type="submit">Crear cuenta de cliente</button>
+          <p class="error" id="clienteError" hidden></p>
+          <p class="ok" id="clienteOk" hidden></p>
+        </form>
+        <ul class="lista" id="listaClientes"></ul>
+      </section>
+
+      <section class="tarjeta">
         <h2>Datos de transferencia</h2>
         <p class="aviso" id="transferenciaAviso">Los datos de transferencia están pendientes.</p>
         <form id="formTransferencia">
@@ -85,6 +99,6 @@
 
     <p class="pie">Página del dueño. No forma parte del acceso de clientes.</p>
   </main>
-  <script src="js/venta-dueno.js?v=venta2"></script>
+  <script src="js/venta-dueno.js?v=venta3"></script>
 </body>
 </html>

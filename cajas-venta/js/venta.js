@@ -55,7 +55,6 @@
       li.appendChild(abrir);
       lista.appendChild(li);
     });
-    show("seccionAlta", false);
     show("seccionEntrar", false);
     show("seccionPerfil", true);
   }
@@ -73,29 +72,9 @@
         localStorage.removeItem(TOKEN_KEY);
       }
     }
-    show("seccionAlta", true);
     show("seccionEntrar", true);
     show("seccionPerfil", false);
   }
-
-  document.getElementById("formAlta").addEventListener("submit", async function (ev) {
-    ev.preventDefault();
-    setError("altaError", "");
-    try {
-      const data = await api("/api/perfil/crear", {
-        method: "POST",
-        body: JSON.stringify({
-          nombre: document.getElementById("altaNombre").value,
-          correo: document.getElementById("altaCorreo").value,
-          clave: document.getElementById("altaClave").value,
-        }),
-      });
-      localStorage.setItem(TOKEN_KEY, data.token);
-      await pintarPerfil();
-    } catch (err) {
-      setError("altaError", err.message);
-    }
-  });
 
   document.getElementById("formEntrar").addEventListener("submit", async function (ev) {
     ev.preventDefault();

@@ -256,7 +256,9 @@ class Handler(SimpleHTTPRequestHandler):
     def route(self, method: str, path: str, body: dict, data: dict):
         if method == "POST" and path == "/api/salir":
             return self.salir(data)
-        if method == "POST" and path == "/api/perfil/crear":
+        if path.rstrip("/") == "/api/perfil/crear":
+            return {"error": "El registro público está desactivado."}, 403
+        if method == "POST" and path == "/api/dueno/perfiles":
             return self.crear_perfil(body, data)
         if method == "POST" and path == "/api/perfil/entrar":
             return self.entrar_perfil(body, data)
@@ -290,6 +292,8 @@ class Handler(SimpleHTTPRequestHandler):
         return {"error": "No encontrado."}, 404
 
     def crear_perfil(self, body, data):
+        if not self.dueno_ok(data):
+            return {"error": "Solo el dueño puede crear perfiles de clientes."}, 403
         nombre = str(body.get("nombre") or "").strip()
         correo = str(body.get("correo") or "").strip().lower()
         clave = str(body.get("clave") or "")
@@ -309,9 +313,7 @@ class Handler(SimpleHTTPRequestHandler):
             "creado": now_iso(),
         }
         data["perfiles"].append(perfil)
-        token = secrets.token_hex(24)
-        data["sesiones"][token] = sesion_nueva("cliente", perfil["id"])
-        return {"token": token, "nombre": perfil["nombre"]}, 200
+        return {"ok": True, "perfil": {"id": perfil["id"], "nombre": perfil["nombre"], "correo": perfil["correo"]}}, 201
 
     def entrar_perfil(self, body, data):
         ip = self.client_address[0] if self.client_address else "unknown"
@@ -488,6 +490,10 @@ class Handler(SimpleHTTPRequestHandler):
             "transferencia_pendiente": transfer_pending(data),
             "ofertas": data.get("ofertas") or [],
             "pagos": pagos,
+            "perfiles": [
+                {"id": p["id"], "nombre": p.get("nombre") or "", "correo": p.get("correo") or ""}
+                for p in data["perfiles"]
+            ],
             "precio_lista": PRECIO_LISTA,
         }, 200
 
