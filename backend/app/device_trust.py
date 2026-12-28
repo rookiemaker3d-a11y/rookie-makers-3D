@@ -44,14 +44,14 @@ async def remember_device(db: AsyncSession, token: str, user_id: int) -> None:
     if not token:
         return
     row, store = await _row(db)
-    store[token_fingerprint(token)] = {"uid": int(user_id), "exp": time.time() + _KEEP}
-    row.value_json = store
+    # Un dict nuevo: SQLAlchemy no detecta cambios hechos dentro del que ya guardó.
+    row.value_json = {**store, token_fingerprint(token): {"uid": int(user_id), "exp": time.time() + _KEEP}}
 
 
 async def device_is_trusted(db: AsyncSession, token: str, user_id: int) -> bool:
     if not token:
         return False
-    _row, store = await _row(db)
+    _unused, store = await _row(db)
     meta = store.get(token_fingerprint(token))
     return bool(meta and int(meta.get("uid")) == int(user_id))
 
@@ -60,8 +60,8 @@ async def forget_device(db: AsyncSession, token: str | None) -> None:
     if not token:
         return
     row, store = await _row(db)
-    store.pop(token_fingerprint(token), None)
-    row.value_json = store
+    fingerprint = token_fingerprint(token)
+    row.value_json = {fp: meta for fp, meta in store.items() if fp != fingerprint}
 
 
 async def forget_user_devices(db: AsyncSession, user_id: int) -> None:
