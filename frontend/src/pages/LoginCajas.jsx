@@ -84,7 +84,7 @@ export default function LoginCajas() {
         )}
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-sm p-3">{error}</div>
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 text-sm p-3" style={{ color: theme === 'dark' ? '#fca5a5' : '#b91c1c' }}>{error}</div>
           )}
           <div>
             <label className="block text-sm font-medium mb-1" style={{ color: 'var(--theme-text-muted)' }}>Correo</label>
@@ -93,7 +93,7 @@ export default function LoginCajas() {
               value={correo}
               onChange={(e) => setCorreo(e.target.value)}
               className="w-full px-4 py-2.5 rounded-xl border"
-              style={{ background: 'var(--theme-input-bg)', borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }}
+              style={{ background: 'var(--theme-input-bg)', borderColor: 'var(--theme-text-muted)', color: 'var(--theme-text)' }}
               required
             />
           </div>
@@ -104,7 +104,7 @@ export default function LoginCajas() {
               value={clave}
               onChange={(e) => setClave(e.target.value)}
               className="w-full px-4 py-2.5 rounded-xl border"
-              style={{ background: 'var(--theme-input-bg)', borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }}
+              style={{ background: 'var(--theme-input-bg)', borderColor: 'var(--theme-text-muted)', color: 'var(--theme-text)' }}
               minLength={6}
               required
             />
@@ -112,11 +112,11 @@ export default function LoginCajas() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-xl font-medium border transition disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full py-2.5 rounded-xl font-medium border transition disabled:cursor-wait flex items-center justify-center gap-2"
             style={{
-              background: 'var(--theme-btn-primary-bg)',
-              borderColor: 'var(--theme-btn-primary-bg)',
-              color: 'var(--theme-btn-primary-text)',
+              background: '#047857',
+              borderColor: '#047857',
+              color: '#ffffff',
             }}
           >
             <Box className="w-4 h-4" />
@@ -124,7 +124,7 @@ export default function LoginCajas() {
           </button>
         </form>
         <p className="text-center mt-6" style={{ color: 'var(--theme-text-muted)' }}>
-          <Link to="/login" className="text-sm underline hover:opacity-90">Elegir otro acceso</Link>
+          <Link to="/login" className="inline-block py-2 text-sm underline hover:opacity-90">Elegir otro acceso</Link>
         </p>
       </motion.div>
     </div>

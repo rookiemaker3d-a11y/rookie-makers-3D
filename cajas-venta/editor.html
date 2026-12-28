@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Cajas para vender — diseño de caja</title>
-  <link rel="stylesheet" href="css/app.css?v=pdf1" />
-  <link rel="stylesheet" href="css/venta.css?v=pdf1" />
+  <link rel="stylesheet" href="css/app.css?v=tema1" />
+  <link rel="stylesheet" href="css/venta.css?v=tema1" />
   <script src="js/venta-base.js?v=venta2"></script>
   <script src="js/venta-tema.js?v=venta2"></script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23e08a2c'/><rect x='8' y='6' width='16' height='20' rx='2' fill='%23f6efe4'/></svg>" />
@@ -343,20 +343,20 @@
           <button class="btn btn-accent" id="exportPdfBtnBar" type="button">Descargar PDF</button>
         </div>
         <div class="view" id="view2dWrap">
-          <canvas id="view2d"></canvas>
+          <div class="lienzo"><canvas id="view2d"></canvas></div>
           <div class="hint" id="planHint">Arrastra para mover · rueda o pellizco para acercar</div>
         </div>
         <div class="view" id="viewPartesWrap" hidden>
-          <canvas id="viewPartes"></canvas>
           <div class="sheet-switch">
             <button class="btn is-on" id="sheetBtn1" type="button">Hoja 1</button>
             <button class="btn" id="sheetBtn2" type="button">Hoja 2</button>
             <button class="btn" id="sheetBtn3" type="button">Hoja 3</button>
           </div>
+          <div class="lienzo"><canvas id="viewPartes"></canvas></div>
           <div class="hint" id="partesHint">Hoja carta a tamaño real · pulsa una cara para editarla</div>
         </div>
         <div class="view" id="view3dWrap" hidden>
-          <canvas id="view3d"></canvas>
+          <div class="lienzo"><canvas id="view3d"></canvas></div>
           <div class="hint">Arrastra para girar · rueda para acercar</div>
         </div>
       </main>
@@ -385,7 +385,7 @@
   <script src="js/stl.js?v=ui1"></script>
   <script src="js/preview3d.js?v=ui1"></script>
   <script src="js/hojas.js?v=pdf1"></script>
-  <script src="js/app.js?v=pdf1"></script>
+  <script src="js/app.js?v=tema1"></script>
   <script src="js/venta-gate.js?v=pdf1"></script>
 </body>
 </html>

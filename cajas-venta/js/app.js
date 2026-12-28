@@ -1201,13 +1201,15 @@
     $("menuBtn").addEventListener("click", function () {
       document.body.classList.toggle("panel-open");
     });
-    window.addEventListener("resize", function () {
+    // El hueco del dibujo también cambia sin girar la pantalla: un aviso largo ocupa más renglones.
+    const alCambiar = new ResizeObserver(function () {
       const ajustado = Math.abs(state.zoom - fitZoom) < 0.0001;
-      if (ajustado && $("view2dWrap").clientWidth) fit2d();
+      if (ajustado && $("view2d").parentElement.clientWidth) fit2d();
       if (state.view === "2d") draw2d();
       if (state.view === "partes") drawPartes();
-      if (preview3d) preview3d.resize();
+      if (preview3d && state.view === "3d") preview3d.resize();
     });
+    document.querySelectorAll(".lienzo").forEach(function (caja) { alCambiar.observe(caja); });
     bindPanZoom();
     bindArt();
     bindUi();
